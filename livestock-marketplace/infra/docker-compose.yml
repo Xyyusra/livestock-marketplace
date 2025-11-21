@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ../frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ../backend
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=oracle://username:password@db:1521/XEPDB1
+    depends_on:
+      - db
+
+  db:
+    image: oracle/database:19.3.0-ee
+    environment:
+      - ORACLE_PWD=your_password
+    ports:
+      - "1521:1521"
+    volumes:
+      - db_data:/opt/oracle/oradata
+
+volumes:
+  db_data:
