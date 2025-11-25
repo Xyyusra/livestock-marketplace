@@ -1,16 +1,36 @@
-# File: /livestock-marketplace/livestock-marketplace/backend/app/config.py
-
+# backend/app/config.py
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class Config:
-    # Database configuration
-    DB_USER = os.environ.get('DB_USER') or 'your_db_username'
-    DB_PASSWORD = os.environ.get('DB_PASSWORD') or 'your_db_password'
-    DB_HOST = os.environ.get('DB_HOST') or 'localhost'
-    DB_PORT = os.environ.get('DB_PORT') or '1521'
-    DB_NAME = os.environ.get('DB_NAME') or 'your_db_name'
+    """Application configuration"""
     
-    SQLALCHEMY_DATABASE_URI = f'oracle+cx_oracle://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}'
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
-
-    # Other configuration settings can be added here as needed
+    # Flask settings
+    SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-key-change-in-production')
+    DEBUG = os.getenv('FLASK_DEBUG', 'True') == 'True'
+    
+    # SQLite Database
+    DATABASE_PATH = os.getenv('DATABASE_PATH', 'livestock_marketplace.db')
+    
+    # JWT settings
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', SECRET_KEY)
+    JWT_EXPIRATION_HOURS = int(os.getenv('JWT_EXPIRATION_HOURS', '24'))
+    
+    # Server settings
+    HOST = os.getenv('HOST', '0.0.0.0')
+    PORT = int(os.getenv('PORT', '5000'))
+    
+    # CORS settings
+    CORS_ORIGINS = os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',')
+    
+    # File upload settings
+    UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', 'uploads/animals')
+    MAX_FILE_SIZE = int(os.getenv('MAX_FILE_SIZE', 5 * 1024 * 1024))
+    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+    
+    @staticmethod
+    def allowed_file(filename: str) -> bool:
+        return '.' in filename and \
+               filename.rsplit('.', 1)[1].lower() in Config.ALLOWED_EXTENSIONS

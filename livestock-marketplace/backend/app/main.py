@@ -1,17 +1,21 @@
+# backend/app/main.py
+
 from flask import Flask
-from flask_cors import CORS
-from app.api.routes import api_bp
-from app.config import Config
+from flask_cors import CORS # Import CORS
+from .api.routes import router as api_router
 
-def create_app():
-    app = Flask(__name__)
-    app.config.from_object(Config)
-    CORS(app)  # Enable CORS for all routes
+app = Flask(__name__)
 
-    app.register_blueprint(api_bp)  # Register API routes
+# --- THE FIX ---
+# Allow ALL routes (r"/*"), from ALL origins ("*"), with ALL methods/headers.
+# supports_credentials=True is often needed if cookies/headers are involved.
+CORS(app, resources={r"/*": {"origins": "*"}}) 
 
-    return app
+app.register_blueprint(api_router, url_prefix='/api') 
+
+@app.route('/')
+def home():
+    return "Welcome to the Livestock Marketplace Backend!"
 
 if __name__ == '__main__':
-    app = create_app()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(debug=True)

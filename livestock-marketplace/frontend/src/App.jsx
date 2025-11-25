@@ -1,24 +1,17 @@
-import React from 'react';
-import { BrowserRouter as Router, Route, Switch } from 'react-router-dom';
-import Navbar from './components/Navbar';
-import Home from './pages/Home';
-import Listing from './pages/Listing';
-import Dashboard from './pages/Dashboard';
-import './styles/main.css';
+// frontend/src/App.jsx
 
-const App = () => {
+import React from 'react';
+import Login from './pages/Login'; // Import the new Login page
+import './styles/main.css'; // Import the main styles
+
+function App() {
   return (
-    <Router>
-      <div>
-        <Navbar />
-        <Switch>
-          <Route path="/" exact component={Home} />
-          <Route path="/listing/:id" component={Listing} />
-          <Route path="/dashboard" component={Dashboard} />
-        </Switch>
-      </div>
-    </Router>
+    <div className="App">
+      {/* For now, we will only render the Login page for testing */}
+      <Login /> 
+      {/* Later, you'd use React Router here to navigate between pages */}
+    </div>
   );
-};
+}
 
 export default App;

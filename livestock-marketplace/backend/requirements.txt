@@ -1,6 +1,5 @@
-Flask==2.0.3
-Flask-Cors==3.0.10
-cx_Oracle==8.3.0
-SQLAlchemy==1.4.22
-pytest==6.2.4
-pytest-flask==1.2.0
+Flask==3.0.0
+flask-cors==4.0.0
+python-dotenv==1.0.0
+PyJWT==2.8.0
+bcrypt==4.1.2

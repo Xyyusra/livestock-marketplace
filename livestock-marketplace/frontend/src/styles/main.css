@@ -1,59 +1,89 @@
-/* Main styles for the livestock marketplace application */
+/* frontend/src/styles/main.css */
 
 body {
     font-family: Arial, sans-serif;
+    background-color: #f4f7f6;
     margin: 0;
     padding: 0;
-    background-color: #f4f4f4;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
 }
 
-h1, h2, h3 {
+.login-container {
+    background: #ffffff;
+    padding: 30px 40px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+}
+
+.login-container h2 {
+    color: #38761d; /* Green tone for Mandi system */
+    margin-bottom: 25px;
+}
+
+.form-group {
+    margin-bottom: 15px;
+    text-align: left;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
     color: #333;
 }
 
-.container {
-    width: 80%;
-    margin: auto;
-    overflow: hidden;
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box; /* Important for padding/width calculation */
 }
 
-.navbar {
-    background: #35424a;
-    color: #ffffff;
-    padding: 10px 0;
-}
-
-.navbar a {
-    color: #ffffff;
-    text-decoration: none;
-    padding: 10px 15px;
-}
-
-.navbar a:hover {
-    background: #e8491d;
-}
-
-.card {
-    background: #ffffff;
-    border: 1px solid #dddddd;
-    border-radius: 5px;
-    padding: 15px;
-    margin: 10px 0;
-}
-
-.card img {
-    max-width: 100%;
-    border-radius: 5px;
-}
-
-.button {
-    background: #e8491d;
-    color: #ffffff;
+.btn-login {
+    width: 100%;
+    padding: 10px;
+    background-color: #5d9e5d; /* A friendly green */
+    color: white;
     border: none;
-    padding: 10px 15px;
+    border-radius: 4px;
     cursor: pointer;
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 10px;
 }
 
-.button:hover {
-    background: #35424a;
+.btn-login:hover {
+    background-color: #38761d;
+}
+
+.error-message {
+    color: #cc0000;
+    margin-top: 15px;
+    border: 1px solid #ffdddd;
+    padding: 10px;
+    background: #ffeeee;
+    border-radius: 4px;
+}
+
+.success-message {
+    color: #155724;
+    margin-top: 15px;
+    border: 1px solid #c3e6cb;
+    padding: 10px;
+    background: #d4edda;
+    border-radius: 4px;
+}
+
+.note {
+    font-size: 0.85em;
+    color: #666;
+    margin-top: 20px;
 }
