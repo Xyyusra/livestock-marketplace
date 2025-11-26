@@ -3,7 +3,7 @@
 import axios from 'axios';
 
 const API = axios.create({
-    // Make sure this matches your Flask port (default is 5000)
+    // Make sure this matches your Flask port
     baseURL: 'http://127.0.0.1:5000/api', 
     headers: {
         'Content-Type': 'application/json',
@@ -11,7 +11,9 @@ const API = axios.create({
 });
 
 const apiService = {
-    post: (url, data) => API.post(url, data),
+    // We explicitly define both GET and POST now
+    post: (url, data, config) => API.post(url, data, config),
+    get: (url, config) => API.get(url, config),
 };
 
 export default apiService;

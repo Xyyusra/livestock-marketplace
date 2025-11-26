@@ -1,16 +1,23 @@
-// frontend/src/App.jsx
-
 import React from 'react';
-import Login from './pages/Login'; // Import the new Login page
-import './styles/main.css'; // Import the main styles
-
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Login from './pages/Login';
+import Signup from './pages/Signup';
+import Dashboard from './pages/Dashboard';
+import './styles/main.css';
+import CreateListing from './pages/CreateListing';
 function App() {
   return (
-    <div className="App">
-      {/* For now, we will only render the Login page for testing */}
-      <Login /> 
-      {/* Later, you'd use React Router here to navigate between pages */}
-    </div>
+    <Router>
+      <div className="App">
+        <Routes>
+          <Route path="/" element={<Navigate to="/login" />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/seller/create-listing" element={<CreateListing />} /> {/* <--- New Route */}
+        </Routes>
+      </div>
+    </Router>
   );
 }
 

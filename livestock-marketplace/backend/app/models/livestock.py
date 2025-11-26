@@ -1,4 +1,6 @@
-from ..db.sqlite_utils import get_db_connection
+# backend/app/models/livestock.py
+
+from ..db.sqlite_utils import get_db_connection 
 from typing import Optional, Dict
 
 def get_seller_by_email(email: str) -> Optional[Dict]:
@@ -22,3 +24,89 @@ def get_buyer_by_email(email: str) -> Optional[Dict]:
         return dict(buyer) if buyer else None
     finally:
         conn.close()
+
+# --- NEW FUNCTIONS FOR SIGNUP ---
+
+def create_buyer(full_name: str, phone_number: str, email: str, address: str, password_hash: str) -> int:
+    """Inserts a new buyer into the BUYER table and returns their new ID."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO BUYER (full_name, phone_number, email, address, password_hash) 
+            VALUES (?, ?, ?, ?, ?)
+        """, (full_name, phone_number, email, address, password_hash))
+        conn.commit()
+        return cursor.lastrowid 
+    finally:
+        conn.close()
+
+def create_seller(cnic: str, full_name: str, phone_number: str, email: str, address: str, password_hash: str) -> int:
+    """Inserts a new seller into the SELLER table and returns their new ID."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO SELLER (cnic, full_name, phone_number, email, address, password_hash, verification_status) 
+            VALUES (?, ?, ?, ?, ?, ?, 'pending')
+        """, (cnic, full_name, phone_number, email, address, password_hash))
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+def create_animal(seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url=''):
+    """Inserts a new animal listing into the ANIMAL table."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO ANIMAL (
+                seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url
+        ))
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+def get_seller_listings(seller_id: int):
+    """Fetches all animals listed by a specific seller."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT * FROM ANIMAL 
+            WHERE seller_id = ? 
+            ORDER BY is_available DESC
+        """, (seller_id,))
+        animals = cursor.fetchall()
+        return [dict(row) for row in animals]
+    finally:
+        conn.close()
+
+def get_seller_stats(seller_id: int):
+    """Calculates total sales and revenue for a seller."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COUNT(order_id) as total_sales,
+                SUM(total_amount) as total_revenue
+            FROM ORDERS 
+            WHERE seller_id = ? AND order_status = 'confirmed'
+        """, (seller_id,))
+        stats = cursor.fetchone()
+        
+        # Handle cases where result is None or fields are None
+        result = {"total_sales": 0, "total_revenue": 0}
+        if stats:
+            result["total_sales"] = stats["total_sales"] or 0
+            result["total_revenue"] = stats["total_revenue"] or 0
+            
+        return result
+    finally:
+        conn.close()
+        

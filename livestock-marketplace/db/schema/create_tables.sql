@@ -152,3 +152,10 @@ CREATE INDEX IF NOT EXISTS idx_bid_animal ON BID(animal_id);
 CREATE INDEX IF NOT EXISTS idx_bid_buyer ON BID(buyer_id);
 CREATE INDEX IF NOT EXISTS idx_review_seller ON REVIEW(seller_id);
 CREATE INDEX IF NOT EXISTS idx_payment_order ON PAYMENT(order_id);
+CREATE TRIGGER IF NOT EXISTS update_animal_status_after_order
+AFTER INSERT ON ORDER_ITEMS
+BEGIN
+    UPDATE ANIMAL
+    SET is_available = 0
+    WHERE animal_id = NEW.animal_id;
+END;

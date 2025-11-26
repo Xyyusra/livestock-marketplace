@@ -26,27 +26,34 @@ body {
     margin-bottom: 25px;
 }
 
+/* Add this to frontend/src/styles/main.css */
+
+/* This makes inputs inside the same group sit side-by-side */
 .form-group {
-    margin-bottom: 15px;
-    text-align: left;
+    display: flex;
+    flex-wrap: wrap; /* Allows stacking on small screens */
+    gap: 15px;      /* Space between inputs */
 }
 
+/* Ensure labels take full width so they stay on top */
 .form-group label {
-    display: block;
-    margin-bottom: 5px;
-    font-weight: bold;
-    color: #333;
+    width: 100%; 
 }
 
-.form-group input,
-.form-group select {
-    width: 100%;
+/* Make inputs grow to fill the space */
+.form-group input, 
+.form-group select, 
+.form-group textarea {
+    flex: 1; /* Each input takes equal width */
+    min-width: 120px; /* Prevents them from getting too small */
+}
+
+/* Fix for the file upload box */
+input[type="file"] {
     padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    box-sizing: border-box; /* Important for padding/width calculation */
+    background: #f9f9f9;
+    border: 1px dashed #ccc;
 }
-
 .btn-login {
     width: 100%;
     padding: 10px;
