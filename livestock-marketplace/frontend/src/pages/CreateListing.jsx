@@ -1,3 +1,4 @@
+// frontend/src/pages/CreateListing.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
@@ -5,24 +6,16 @@ import api from '../services/api';
 function CreateListing() {
   const navigate = useNavigate();
   const location = useLocation();
-  const user = location.state?.user; 
+  const user = location.state?.user;
 
-  // 1. Define ALL fields from your Database Schema
   const [formData, setFormData] = useState({
-    category: 'cow', 
-    animal_type: '', 
-    breed: '', 
-    age_months: '', 
-    weight_kg: '', 
-    price: '', 
-    description: '', 
-    health_status: 'healthy' // Default value
+    category: '', animal_type: '', breed: '', age_months: '', weight_kg: '',
+    price: '', description: '', health_status: ''
   });
   const [imageFile, setImageFile] = useState(null);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
-  // 2. Redirect if not allowed
   useEffect(() => {
     if (!user || user.user_type !== 'seller') {
       navigate('/login', { replace: true });
@@ -31,130 +24,110 @@ function CreateListing() {
 
   if (!user || user.user_type !== 'seller') return null;
 
-  // 3. Handle Text Inputs
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleFileChange = (e) => setImageFile(e.target.files[0]);
 
-  // 4. Handle File Input
-  const handleFileChange = (e) => {
-    setImageFile(e.target.files[0]);
-  };
-
-  // 5. Submit Form
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    
-    // Create FormData for file upload
+    setError(null); setSuccess(null);
     const data = new FormData();
     data.append('seller_id', user.seller_id || user.user_id);
-    data.append('image', imageFile); 
-    
-    // Append all text fields
-    Object.keys(formData).forEach(key => {
-        data.append(key, formData[key]);
-    });
+    if (imageFile) data.append('image', imageFile);
+    Object.keys(formData).forEach(key => data.append(key, formData[key]));
 
     try {
-      const response = await api.post('/animals', data, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      setSuccess(`Listing successfully created! ID: ${response.data.animal_id}`);
-      // Reset form (Optional)
-      // setFormData({ ...formData, animal_type: '', price: '' }); 
+      await api.post('/animals', data, { headers: { "Content-Type": "multipart/form-data" } });
+      setSuccess(`Listing created successfully!`);
+      setTimeout(() => navigate('/dashboard', { state: { user } }), 1500);
     } catch (err) {
-      setError(err.response?.data?.detail || "Upload failed.");
+      setError(err.response?.data?.detail || "Upload failed. Please check all fields.");
     }
   };
 
   return (
-    <div className="login-container" style={{maxWidth: '700px'}}>
-      <h2>+ Create New Animal Listing</h2>
-      <button onClick={() => navigate('/dashboard', { state: { user } })} style={{marginBottom: '15px', cursor: 'pointer'}}>
-        ← Back to Dashboard
-      </button>
-      
-      <form onSubmit={handleSubmit} encType="multipart/form-data">
-        
-        {/* ROW 1: Category & Type */}
-        <div className="form-group">
-          <div style={{flex: 1}}>
-            <label>Category *</label>
-            <select name="category" value={formData.category} onChange={handleChange}>
-              <option value="cow">Cow</option>
-              <option value="buffalo">Buffalo</option>
-              <option value="goat">Goat</option>
-              <option value="sheep">Sheep</option>
-              <option value="camel">Camel</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div style={{flex: 1}}>
-            <label>Animal Type *</label>
-            <input name="animal_type" placeholder="e.g. Bull, Heifer, Ram" onChange={handleChange} required />
-          </div>
+    <div className="container" style={{ maxWidth: '800px' }}>
+      <div className="card">
+        <div className="page-header">
+            <h2 className="page-title">Create New Listing</h2>
+            <button onClick={() => navigate('/dashboard', { state: { user } })} className="btn btn-outline btn-sm">Running Action...</button>
         </div>
 
-        {/* ROW 2: Breed & Health */}
-        <div className="form-group">
-          <div style={{flex: 1}}>
-            <label>Breed</label>
-            <input name="breed" placeholder="e.g. Sahiwal, Cholistani" onChange={handleChange} />
-          </div>
-          <div style={{flex: 1}}>
-            <label>Health Status</label>
-            <select name="health_status" value={formData.health_status} onChange={handleChange}>
-              <option value="healthy">Healthy</option>
-              <option value="sick">Sick / Injured</option>
-              <option value="pregnant">Pregnant</option>
-              <option value="vaccinated">Vaccinated</option>
-            </select>
-          </div>
-        </div>
+        {error && <div className="alert alert-danger">{error}</div>}
+        {success && <div className="alert alert-success">{success}</div>}
 
-        {/* ROW 3: Age & Weight */}
-        <div className="form-group">
-          <div style={{flex: 1}}>
-            <label>Age (Months) *</label>
-            <input name="age_months" type="number" placeholder="e.g. 12" onChange={handleChange} required />
+        <form onSubmit={handleSubmit} encType="multipart/form-data">
+          <div className="form-row">
+            <div className="form-col">
+              <label className="form-label">Category *</label>
+              <select name="category" className="form-control" value={formData.category} onChange={handleChange} required>
+                <option value="">Select Category</option>
+                <option value="cow">Cow</option>
+                <option value="buffalo">Buffalo</option>
+                <option value="goat">Goat</option>
+                <option value="sheep">Sheep</option>
+                <option value="camel">Camel</option>
+              </select>
+            </div>
+            <div className="form-col">
+               <label className="form-label">Animal Type *</label>
+               <input name="animal_type" className="form-control" placeholder="e.g. Bull, Heifer" onChange={handleChange} required />
+            </div>
           </div>
-          <div style={{flex: 1}}>
-            <label>Weight (Kg) *</label>
-            <input name="weight_kg" type="number" step="0.01" placeholder="e.g. 450.5" onChange={handleChange} required />
-          </div>
-        </div>
-        
-        {/* ROW 4: Price & Photo */}
-        <div className="form-group">
-           <div style={{flex: 1}}>
-            <label>Price (Rs) *</label>
-            <input name="price" type="number" placeholder="e.g. 150000" onChange={handleChange} required />
-          </div>
-           <div style={{flex: 1}}>
-            <label>Upload Photo</label>
-            <input type="file" accept="image/*" onChange={handleFileChange} style={{padding: '5px'}} />
-          </div>
-        </div>
-        
-        {/* ROW 5: Description */}
-        <div className="form-group">
-          <label>Description / Additional Details</label>
-          <textarea 
-            name="description" 
-            placeholder="Describe the animal's diet, origin, or specific features..." 
-            onChange={handleChange} 
-            rows="3"
-            required
-          ></textarea>
-        </div>
 
-        <button type="submit" className="btn-login" style={{marginTop: '10px'}}>Submit Listing</button>
-      </form>
+          <div className="form-row">
+             <div className="form-col">
+                <label className="form-label">Breed</label>
+                <input name="breed" className="form-control" placeholder="e.g. Sahiwal" onChange={handleChange} />
+             </div>
+             <div className="form-col">
+                <label className="form-label">Health Status</label>
+                <select name="health_status" className="form-control" value={formData.health_status} onChange={handleChange}>
+                  <option value="">Select Status</option>
+                  <option value="healthy">Healthy</option>
+                  <option value="sick">Sick / Injured</option>
+                  <option value="vaccinated">Vaccinated</option>
+                </select>
+             </div>
+          </div>
 
-      {error && <p className="error-message">❌ {error}</p>}
-      {success && <p className="success-message">✅ {success}</p>}
+          <div className="form-row">
+            <div className="form-col">
+              <label className="form-label">Age (Months) *</label>
+              <input name="age_months" type="number" className="form-control" placeholder="e.g. 12" onChange={handleChange} required />
+            </div>
+            <div className="form-col">
+              <label className="form-label">Weight (Kg) *</label>
+              <input name="weight_kg" type="number" step="0.01" className="form-control" placeholder="e.g. 450" onChange={handleChange} required />
+            </div>
+            <div className="form-col">
+              <label className="form-label">Price (Rs) *</label>
+              <input name="price" type="number" className="form-control" placeholder="e.g. 150000" onChange={handleChange} required />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Description *</label>
+            <textarea name="description" className="form-control" rows="3" onChange={handleChange} required></textarea>
+          </div>
+
+          <div className="form-group">
+             <label className="form-label">Upload Image</label>
+             {/* New Drag & Drop Style UI */}
+             <div className="image-upload-area">
+                 <label htmlFor="imageInput" className="image-upload-label">
+                     <div style={{fontSize: '2rem', marginBottom: '10px'}}>📷</div>
+                     <div>{imageFile ? `Selected: ${imageFile.name}` : "Click to upload animal image"}</div>
+                 </label>
+                 <input id="imageInput" type="file" accept="image/*" onChange={handleFileChange} />
+             </div>
+          </div>
+
+          <div style={{textAlign: 'right', marginTop: '30px'}}>
+              <button type="button" onClick={() => navigate('/dashboard', { state: { user } })} className="btn btn-outline" style={{marginRight: '10px'}}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Create Listing</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
