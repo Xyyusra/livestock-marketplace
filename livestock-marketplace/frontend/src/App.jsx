@@ -8,9 +8,9 @@ import './styles/main.css';
 import CreateListing from './pages/CreateListing';
 import EditListing from './pages/EditListing'; // <--- 1. IMPORT THISimport Marketplace from './pages/Marketplace';
 import './styles/main.css';
-
+import Marketplace from './pages/Marketplace';
 function App() {
-  return (
+  return (   
     <Router>
       <div className="App">
         <Routes>
@@ -22,7 +22,7 @@ function App() {
           <Route path="/buyer-dashboard" element={<BuyerDashboard />} />
           <Route path="/seller/create-listing" element={<CreateListing />} />
           <Route path="/seller/edit/:id" element={<EditListing />} />
-          
+          <Route path="/market" element={<Marketplace />} /> {/* <--- Make sure this is here */}
         </Routes>
       </div>
     </Router>

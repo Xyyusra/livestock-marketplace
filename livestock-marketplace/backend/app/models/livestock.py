@@ -168,7 +168,7 @@ def get_available_animals(category=None):
                 SELECT * FROM ANIMAL 
                 WHERE is_available = 1 AND LOWER(category) = LOWER(?)
                 ORDER BY upload_date DESC
-            """, (category,))
+             """, (category,))
         else:
             cursor.execute("""
                 SELECT * FROM ANIMAL 

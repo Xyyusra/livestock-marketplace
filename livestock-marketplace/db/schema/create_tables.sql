@@ -139,8 +139,18 @@ CREATE TABLE REVIEW (
         REFERENCES SELLER(seller_id) ON DELETE CASCADE,
     FOREIGN KEY (order_id) 
         REFERENCES ORDERS(order_id) ON DELETE CASCADE
+); 
+-- DDL for the CART table
+CREATE TABLE CART (
+    cart_id INTEGER PRIMARY KEY,
+    buyer_id INTEGER NOT NULL,
+    animal_id INTEGER NOT NULL,
+    date_added TEXT DEFAULT (datetime('now', 'localtime')),
+    -- Ensure a buyer can only add one of each animal
+    UNIQUE(buyer_id, animal_id), 
+    FOREIGN KEY (buyer_id) REFERENCES BUYER(buyer_id) ON DELETE CASCADE,
+    FOREIGN KEY (animal_id) REFERENCES ANIMAL(animal_id) ON DELETE CASCADE
 );
-
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_animal_seller ON ANIMAL(seller_id);
 CREATE INDEX IF NOT EXISTS idx_animal_category ON ANIMAL(category);

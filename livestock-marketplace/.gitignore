@@ -52,7 +52,7 @@ yarn-error.log
 yarn.lock
 dist/
 build/
-
+frontend/node_modules/
 # Environment variables
 .env
 .env.local

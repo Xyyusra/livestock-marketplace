@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
-
+ 
 function BuyerDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -117,7 +117,7 @@ function BuyerDashboard() {
       {/* Quick Action Button */}
       <div style={{ marginBottom: '30px', textAlign: 'right' }}>
         <button 
-          onClick={() => navigate('/marketplace', { state: { user } })}
+          onClick={() => navigate('/market', { state: { user } })}
           style={{ 
             padding: '12px 30px', 
             background: '#28a745', 

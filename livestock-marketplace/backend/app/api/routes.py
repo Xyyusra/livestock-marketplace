@@ -449,7 +449,7 @@ def add_to_cart_route():
     
     if result_id:
         return jsonify({"message": "Item added to cart.", "cart_id": result_id}), 200
-        
+         
     return jsonify({"detail": "Failed to add item (may be unavailable)."}, 409)
 @router.route("/market", methods=["GET"])
 def get_market_listings():
