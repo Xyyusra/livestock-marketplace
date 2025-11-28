@@ -4,6 +4,9 @@ __pycache__/
 *$py.class
 *.so
 .Python
+env/
+venv/
+ENV/
 build/
 develop-eggs/
 dist/
@@ -16,75 +19,41 @@ parts/
 sdist/
 var/
 wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
-.pytest_cache/
-.coverage
-.env
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
 
-# Virtual Environment (project-specific)
+# Virtual Environment
 backend/dbs/
-
-# IDE and Editor
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-*.sublime-project
-*.sublime-workspace
 
 # Node.js
 node_modules/
 npm-debug.log
 yarn-error.log
 yarn.lock
-dist/
-build/
-frontend/node_modules/
+.cache/
+.next/
+
 # Environment variables
 .env
 .env.local
 .env.*.local
 
-# OS
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
+
+# OS
 Thumbs.db
-
-# Project-specific
-backend/static/uploads/*
-!backend/static/uploads/.gitkeep
-backend/app/__pycache__/
-backend/app/api/__pycache__/
-backend/app/db/__pycache__/
-backend/app/models/__pycache__/
-
-# Logs
+.DS_Store
 *.log
-logs/
 
-# Database
-*.sqlite
-*.sqlite3
-*.db
-
-**/.cache/
-frontend/.eslintcache
-
+# Project specific
 backend/app/static/uploads/*
+db/migrations/
+.sqlite
+*.db
