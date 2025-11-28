@@ -5,8 +5,16 @@ import time
 from werkzeug.utils import secure_filename
 from flask import Blueprint, request, jsonify, current_app
 from .auth import attempt_login, register_user
-from ..models.livestock import create_animal, get_seller_listings, get_seller_stats, get_animal_by_id # Import the new function!
+from ..models.livestock import (
+    create_animal, 
+    get_seller_listings, 
+    get_seller_stats, 
+    get_animal_by_id, 
+    get_available_animals # <--- MAKE SURE THIS IS HERE
+)
 from ..db.sqlite_utils import get_db_connection
+from ..models.transactions import create_order_transaction
+from ..models.buyer import add_to_cart
 router = Blueprint('api_bp', __name__)
 
 # --- LOGIN ENDPOINT ---
@@ -402,3 +410,50 @@ def get_single_animal(animal_id):
     if animal:
         return jsonify(animal), 200
     return jsonify({"detail": "Animal not found."}), 404
+@router.route("/checkout", methods=["POST"])
+def checkout_route():
+    data = request.get_json()
+    
+    required = ['buyer_id', 'delivery_address', 'payment_method']
+    if not all(data.get(field) for field in required):
+        return jsonify({"detail": "Missing buyer_id, address, or payment method."}), 400
+
+    # Ensure the buyer is logged in (optional check, but good for security)
+    # The buyer_id passed in the payload should match the authenticated user.
+    
+    result = create_order_transaction(
+        buyer_id=data['buyer_id'],
+        delivery_address=data['delivery_address'],
+        payment_method=data['payment_method']
+    )
+    
+    if result['success']:
+        return jsonify({
+            "message": "Checkout complete! Orders processed.", 
+            "order_ids": result['order_ids'],
+            "total_spent": result['total_spent']
+        }), 201
+    
+    return jsonify({"detail": f"Checkout failed: {result['error']}"}), 500
+
+@router.route("/cart/add", methods=["POST"])
+def add_to_cart_route():
+    data = request.get_json()
+    buyer_id = data.get('buyer_id')
+    animal_id = data.get('animal_id')
+    
+    if not buyer_id or not animal_id:
+        return jsonify({"detail": "Missing buyer or animal ID."}), 400
+        
+    result_id = add_to_cart(int(buyer_id), int(animal_id))
+    
+    if result_id:
+        return jsonify({"message": "Item added to cart.", "cart_id": result_id}), 200
+        
+    return jsonify({"detail": "Failed to add item (may be unavailable)."}, 409)
+@router.route("/market", methods=["GET"])
+def get_market_listings():
+    category = request.args.get('category')
+    # This calls the function we just added to the model
+    animals = get_available_animals(category)
+    return jsonify(animals), 200

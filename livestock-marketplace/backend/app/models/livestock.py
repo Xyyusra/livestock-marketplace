@@ -157,3 +157,25 @@ def get_animal_by_id(animal_id: int):
         return dict(animal) if animal else None
     finally:
         conn.close()
+def get_available_animals(category=None):
+    """Fetches all unsold animals, optionally filtered by category."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        if category and category != 'all':
+            # We use LOWER() to make it case-insensitive (e.g., 'Cow' matches 'cow')
+            cursor.execute("""
+                SELECT * FROM ANIMAL 
+                WHERE is_available = 1 AND LOWER(category) = LOWER(?)
+                ORDER BY upload_date DESC
+            """, (category,))
+        else:
+            cursor.execute("""
+                SELECT * FROM ANIMAL 
+                WHERE is_available = 1
+                ORDER BY upload_date DESC
+            """)
+        animals = cursor.fetchall()
+        return [dict(row) for row in animals]
+    finally:
+        conn.close()
