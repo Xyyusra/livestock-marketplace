@@ -110,3 +110,50 @@ def get_seller_stats(seller_id: int):
     finally:
         conn.close()
         
+# backend/app/models/livestock.py
+
+# ... existing functions ...
+
+def delete_animal_db(animal_id, seller_id):
+    """Deletes an animal listing (only if it belongs to that seller)."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM ANIMAL WHERE animal_id = ? AND seller_id = ?", (animal_id, seller_id))
+        conn.commit()
+        return cursor.rowcount > 0 # Returns True if a row was deleted
+    finally:
+        conn.close()
+
+# backend/app/models/livestock.py
+
+def update_animal_db(animal_id, seller_id, data):
+    """Updates listing details."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE ANIMAL 
+            SET category = ?, animal_type = ?, breed = ?, age_months = ?, 
+                weight_kg = ?, price = ?, description = ?, health_status = ?, is_available = ?
+            WHERE animal_id = ? AND seller_id = ?
+        """, (
+            data['category'], data['animal_type'], data['breed'], data['age_months'], 
+            data['weight_kg'], data['price'], data['description'], data['health_status'], 
+            data['is_available'],
+            animal_id, seller_id
+        ))
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+def get_animal_by_id(animal_id: int):
+    """Fetches a single animal record by its ID."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM ANIMAL WHERE animal_id = ?", (animal_id,))
+        animal = cursor.fetchone()
+        return dict(animal) if animal else None
+    finally:
+        conn.close()

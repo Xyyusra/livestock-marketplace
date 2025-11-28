@@ -5,7 +5,7 @@ import time
 from werkzeug.utils import secure_filename
 from flask import Blueprint, request, jsonify, current_app
 from .auth import attempt_login, register_user
-from ..models.livestock import create_animal, get_seller_listings, get_seller_stats
+from ..models.livestock import create_animal, get_seller_listings, get_seller_stats, get_animal_by_id # Import the new function!
 from ..db.sqlite_utils import get_db_connection
 router = Blueprint('api_bp', __name__)
 
@@ -359,3 +359,46 @@ def debug_everything():
         })
     finally:
         conn.close()
+# backend/app/api/routes.py
+# Import the new functions first!
+from ..models.livestock import (
+    create_animal, get_seller_listings, get_seller_stats, 
+    delete_animal_db, update_animal_db # <--- Add these
+)
+
+# ... existing routes ...
+
+# --- DELETE ANIMAL ---
+@router.route("/animals/<int:animal_id>", methods=["DELETE"])
+def delete_listing(animal_id):
+    seller_id = request.args.get('seller_id') # Pass seller_id to ensure ownership
+    
+    if not seller_id:
+        return jsonify({"detail": "Seller ID required"}), 400
+
+    success = delete_animal_db(animal_id, int(seller_id))
+    
+    if success:
+        return jsonify({"message": "Listing deleted"}), 200
+    return jsonify({"detail": "Delete failed (Item not found or unauthorized)"}), 404
+
+# --- UPDATE ANIMAL (Edit) ---
+@router.route("/animals/<int:animal_id>", methods=["PUT"])
+def update_listing(animal_id):
+    data = request.get_json()
+    seller_id = data.get('seller_id')
+    
+    if not seller_id:
+        return jsonify({"detail": "Seller ID required"}), 400
+
+    success = update_animal_db(animal_id, int(seller_id), data)
+    
+    if success:
+        return jsonify({"message": "Listing updated"}), 200
+    return jsonify({"detail": "Update failed"}), 404
+@router.route("/animals/<int:animal_id>", methods=["GET"])
+def get_single_animal(animal_id):
+    animal = get_animal_by_id(animal_id)
+    if animal:
+        return jsonify(animal), 200
+    return jsonify({"detail": "Animal not found."}), 404

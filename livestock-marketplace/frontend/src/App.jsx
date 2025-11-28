@@ -6,6 +6,9 @@ import Dashboard from './pages/Dashboard';
 import BuyerDashboard from './pages/BuyerDashboard';
 import './styles/main.css';
 import CreateListing from './pages/CreateListing';
+import EditListing from './pages/EditListing'; // <--- 1. IMPORT THISimport Marketplace from './pages/Marketplace';
+import './styles/main.css';
+
 function App() {
   return (
     <Router>
@@ -17,6 +20,9 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/seller/create-listing" element={<CreateListing />} /> {/* <--- New Route */}
           <Route path="/buyer-dashboard" element={<BuyerDashboard />} />
+          <Route path="/seller/create-listing" element={<CreateListing />} />
+          <Route path="/seller/edit/:id" element={<EditListing />} />
+          
         </Routes>
       </div>
     </Router>
