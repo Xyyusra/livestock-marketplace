@@ -65,7 +65,7 @@ function Marketplace() {
   return (
     <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h1 style={{color: '#2c3e50'}}>🌾 Mandi Marketplace</h1>
+        <h1 style={{color: '#2c3e50'}}> Mandi Marketplace</h1>
         <div>
           <button onClick={() => navigate('/dashboard', { state: { user } })} style={{ marginRight: '10px', padding: '8px 15px', cursor: 'pointer', border: '1px solid #ddd' }}>Dashboard</button>
         </div>

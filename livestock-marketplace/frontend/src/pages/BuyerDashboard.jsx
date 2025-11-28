@@ -73,40 +73,42 @@ function BuyerDashboard() {
 
   return (
     <div style={{ 
-        width: '100%',
-        minHeight: '100vh', 
-        background: '#f8f9fa',
-        padding: '40px 20px'
+      minHeight: '100vh', 
+      background: '#f8f9fa',
+      padding: '30px',
+      maxWidth: '1400px',
+      margin: '0 auto'
     }}>
       {/* Header */}
       <div style={{ 
         display: 'flex', 
         justifyContent: 'space-between', 
         alignItems: 'center',
-        marginBottom: '40px'
+        marginBottom: '30px'
       }}>
         <h1 style={{ 
-          fontSize: '32px', 
+          fontSize: '28px', 
           fontWeight: '600',
           color: '#2c3e50',
           margin: 0
         }}>
           Buyer Dashboard
         </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <span style={{ color: '#666', fontSize: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+          <span style={{ color: '#6c757d', fontSize: '15px' }}>
             Welcome, <strong>{user.full_name}</strong>
           </span>
           <button 
             onClick={handleLogout} 
-            style={{ 
-              padding: '10px 20px', 
+             style={{ 
+              padding: '8px 16px', 
               background: 'white',
-              color: '#666', 
-              border: '1px solid #ddd', 
-              borderRadius: '6px', 
+              color: '#6c757d', 
+              border: '1px solid #dee2e6', 
+              borderRadius: '4px', 
               cursor: 'pointer',
-              fontSize: '14px'
+              fontSize: '14px',
+              fontWeight: '400'
             }}
           >
             Logout
@@ -115,16 +117,16 @@ function BuyerDashboard() {
       </div>
 
       {/* Quick Action Button */}
-      <div style={{ marginBottom: '30px', textAlign: 'right' }}>
+      <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end' }}>
         <button 
           onClick={() => navigate('/market', { state: { user } })}
           style={{ 
-            padding: '12px 30px', 
+            padding: '10px 24px', 
             background: '#28a745', 
             color: 'white', 
             border: 'none', 
             borderRadius: '6px', 
-            fontSize: '16px', 
+            fontSize: '15px', 
             fontWeight: '500',
             cursor: 'pointer',
             boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
@@ -137,18 +139,18 @@ function BuyerDashboard() {
       {/* Stats Cards */}
       <div style={{ 
         display: 'grid', 
-        gridTemplateColumns: 'repeat(4, 1fr)', 
-        gap: '25px', 
-        marginBottom: '40px' 
+        gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', 
+        gap: '20px', 
+        marginBottom: '30px' 
       }}>
         <div style={{ 
           background: 'white', 
-          padding: '30px', 
+          padding: '20px', 
           borderRadius: '8px',
           boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
         }}>
           <h4 style={{ 
-            margin: '0 0 15px 0', 
+            margin: '0 0 10px 0', 
             color: '#666',
             fontSize: '14px',
             fontWeight: '500',
@@ -158,7 +160,7 @@ function BuyerDashboard() {
             Total Orders
           </h4>
           <p style={{ 
-            fontSize: '36px', 
+            fontSize: '28px', 
             fontWeight: '700', 
             margin: 0, 
             color: '#2c3e50' 
@@ -169,7 +171,7 @@ function BuyerDashboard() {
         
         <div style={{ 
           background: 'white', 
-          padding: '30px', 
+          padding: '20px', 
           borderRadius: '8px',
           boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
         }}>
@@ -184,7 +186,7 @@ function BuyerDashboard() {
             Active Chats
           </h4>
           <p style={{ 
-            fontSize: '36px', 
+            fontSize: '28px', 
             fontWeight: '700', 
             margin: 0, 
             color: '#2c3e50' 
@@ -195,12 +197,12 @@ function BuyerDashboard() {
         
         <div style={{ 
           background: 'white', 
-          padding: '30px', 
+          padding: '20px', 
           borderRadius: '8px',
           boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
         }}>
           <h4 style={{ 
-            margin: '0 0 15px 0', 
+            margin: '0 0 10px 0', 
             color: '#666',
             fontSize: '14px',
             fontWeight: '500',
@@ -210,7 +212,7 @@ function BuyerDashboard() {
             Pending Orders
           </h4>
           <p style={{ 
-            fontSize: '36px', 
+            fontSize: '28px', 
             fontWeight: '700', 
             margin: 0, 
             color: '#2c3e50' 
@@ -221,12 +223,12 @@ function BuyerDashboard() {
         
         <div style={{ 
           background: 'white', 
-          padding: '30px', 
+          padding: '20px', 
           borderRadius: '8px',
           boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
         }}>
           <h4 style={{ 
-            margin: '0 0 15px 0', 
+            margin: '0 0 10px 0', 
             color: '#666',
             fontSize: '14px',
             fontWeight: '500',
@@ -251,7 +253,7 @@ function BuyerDashboard() {
         background: 'white', 
         borderRadius: '8px',
         boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-        marginBottom: '40px'
+        marginBottom: '30px'
       }}>
         <div style={{ 
           padding: '25px 30px',
@@ -288,7 +290,7 @@ function BuyerDashboard() {
             <p style={{ 
               textAlign: 'center', 
               color: '#999', 
-              padding: '40px',
+              padding: '30px',
               margin: 0
             }}>
               No orders yet. Start shopping!
