@@ -1,7 +1,7 @@
 // frontend/src/pages/Dashboard.jsx
 
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import api from '../services/api'; 
 
 function Dashboard() {
@@ -39,6 +39,16 @@ function Dashboard() {
   const handleLogout = () => {
     navigate('/login');
   };
+
+  // Redirect buyers to their dashboard
+  if (user.user_type === 'buyer') {
+    return <Navigate to="/buyer-dashboard" state={{ user }} replace />;
+  }
+
+  // Redirect if no user or invalid user type
+  if (!user || user.user_type === 'visitor') {
+    return <Navigate to="/login" replace />;
+  }
 
   // ... (The rest of your Return/JSX code remains exactly the same) ...
   return (
@@ -125,16 +135,6 @@ function Dashboard() {
           </div>
         )}
 
-        {/* --- BUYER VIEW --- */}
-        {user.user_type === 'buyer' && (
-          <div>
-            <h3>Buyer Actions</h3>
-            <p>Browse available livestock.</p>
-            <button style={{ padding: '10px 20px', background: '#007bff', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>
-              Browse Mandi Marketplace
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

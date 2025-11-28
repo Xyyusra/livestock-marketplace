@@ -118,7 +118,228 @@ def seller_dashboard_data():
     return jsonify({ "listings": listings, "stats": stats }), 200
 # backend/app/api/routes.py
 
-# ... (Add this at the very bottom) ...
+#buyer
+from ..models.buyer import (
+    get_buyer_orders, 
+    get_buyer_stats, 
+    get_recommendations,
+    get_buyer_cart,
+    add_to_cart,
+    remove_from_cart
+)
+
+# --- BUYER DASHBOARD ENDPOINT ---
+@router.route("/buyer/dashboard", methods=["GET"])
+def buyer_dashboard_data():
+    """
+    Fetches all data needed for buyer dashboard:
+    - Recent orders
+    - Statistics (total orders, spending, etc.)
+    - Recommended animals
+    """
+    buyer_id = request.args.get('buyer_id')
+    
+    if not buyer_id:
+        return jsonify({"detail": "Buyer ID required"}), 400
+    
+    try:
+        buyer_id = int(buyer_id)
+        
+        # Fetch all dashboard data
+        orders = get_buyer_orders(buyer_id)
+        stats = get_buyer_stats(buyer_id)
+        recommendations = get_recommendations(buyer_id)
+        
+        return jsonify({
+            "orders": orders,
+            "stats": stats,
+            "recommendations": recommendations
+        }), 200
+        
+    except ValueError:
+        return jsonify({"detail": "Invalid buyer ID format"}), 400
+    except Exception as e:
+        print(f"Dashboard error: {e}")
+        return jsonify({"detail": "Failed to fetch dashboard data"}), 500
+
+# --- GET BUYER ORDERS ---
+@router.route("/buyer/orders", methods=["GET"])
+def get_orders_endpoint():
+    """Fetches all orders for a buyer."""
+    buyer_id = request.args.get('buyer_id')
+    
+    if not buyer_id:
+        return jsonify({"detail": "Buyer ID required"}), 400
+    
+    try:
+        orders = get_buyer_orders(int(buyer_id))
+        return jsonify({"orders": orders}), 200
+    except Exception as e:
+        print(f"Orders fetch error: {e}")
+        return jsonify({"detail": "Failed to fetch orders"}), 500
+
+# --- GET BUYER CART ---
+@router.route("/buyer/cart", methods=["GET"])
+def get_cart_endpoint():
+    """Fetches buyer's cart items."""
+    buyer_id = request.args.get('buyer_id')
+    
+    if not buyer_id:
+        return jsonify({"detail": "Buyer ID required"}), 400
+    
+    try:
+        cart_items = get_buyer_cart(int(buyer_id))
+        return jsonify({"cart": cart_items}), 200
+    except Exception as e:
+        print(f"Cart fetch error: {e}")
+        return jsonify({"detail": "Failed to fetch cart"}), 500
+
+# --- ADD TO CART ---
+@router.route("/buyer/cart/add", methods=["POST"])
+def add_to_cart_endpoint():
+    """Adds an animal to buyer's cart."""
+    data = request.get_json()
+    
+    buyer_id = data.get('buyer_id')
+    animal_id = data.get('animal_id')
+    
+    if not buyer_id or not animal_id:
+        return jsonify({"detail": "Buyer ID and Animal ID required"}), 400
+    
+    try:
+        cart_id = add_to_cart(int(buyer_id), int(animal_id))
+        
+        if cart_id:
+            return jsonify({
+                "message": "Added to cart successfully",
+                "cart_id": cart_id
+            }), 201
+        else:
+            return jsonify({"detail": "Animal not available or already in cart"}), 400
+            
+    except Exception as e:
+        print(f"Add to cart error: {e}")
+        return jsonify({"detail": "Failed to add to cart"}), 500
+
+# --- REMOVE FROM CART ---
+@router.route("/buyer/cart/remove", methods=["DELETE"])
+def remove_from_cart_endpoint():
+    """Removes an animal from buyer's cart."""
+    data = request.get_json()
+    
+    buyer_id = data.get('buyer_id')
+    animal_id = data.get('animal_id')
+    
+    if not buyer_id or not animal_id:
+        return jsonify({"detail": "Buyer ID and Animal ID required"}), 400
+    
+    try:
+        success = remove_from_cart(int(buyer_id), int(animal_id))
+        
+        if success:
+            return jsonify({"message": "Removed from cart successfully"}), 200
+        else:
+            return jsonify({"detail": "Item not found in cart"}), 404
+            
+    except Exception as e:
+        print(f"Remove from cart error: {e}")
+        return jsonify({"detail": "Failed to remove from cart"}), 500
+
+# --- GET ANIMAL DETAILS (For marketplace browsing) ---
+@router.route("/animals/<int:animal_id>", methods=["GET"])
+def get_animal_details(animal_id):
+    """Fetches detailed information about a specific animal."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                a.*,
+                s.full_name as seller_name,
+                s.phone_number as seller_phone,
+                s.verification_status
+            FROM ANIMAL a
+            JOIN SELLER s ON a.seller_id = s.seller_id
+            WHERE a.animal_id = ?
+        """, (animal_id,))
+        
+        animal = cursor.fetchone()
+        
+        if animal:
+            return jsonify({"animal": dict(animal)}), 200
+        else:
+            return jsonify({"detail": "Animal not found"}), 404
+            
+    except Exception as e:
+        print(f"Animal fetch error: {e}")
+        return jsonify({"detail": "Failed to fetch animal details"}), 500
+    finally:
+        conn.close()
+
+# --- BROWSE MARKETPLACE ---
+@router.route("/marketplace", methods=["GET"])
+def browse_marketplace():
+    """
+    Fetches available animals for marketplace browsing.
+    Supports filtering by category, price range, etc.
+    """
+    category = request.args.get('category')
+    min_price = request.args.get('min_price')
+    max_price = request.args.get('max_price')
+    limit = request.args.get('limit', 20)
+    
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        query = """
+            SELECT 
+                a.animal_id,
+                a.category,
+                a.animal_type,
+                a.breed,
+                a.age_months,
+                a.weight_kg,
+                a.price,
+                a.image_url,
+                s.full_name as seller_name,
+                s.verification_status
+            FROM ANIMAL a
+            JOIN SELLER s ON a.seller_id = s.seller_id
+            WHERE a.is_available = 1
+        """
+        
+        params = []
+        
+        if category:
+            query += " AND a.category = ?"
+            params.append(category)
+        
+        if min_price:
+            query += " AND a.price >= ?"
+            params.append(float(min_price))
+        
+        if max_price:
+            query += " AND a.price <= ?"
+            params.append(float(max_price))
+        
+        query += " ORDER BY a.created_at DESC LIMIT ?"
+        params.append(int(limit))
+        
+        cursor.execute(query, params)
+        animals = cursor.fetchall()
+        
+        return jsonify({
+            "animals": [dict(row) for row in animals],
+            "count": len(animals)
+        }), 200
+        
+    except Exception as e:
+        print(f"Marketplace error: {e}")
+        return jsonify({"detail": "Failed to fetch marketplace data"}), 500
+    finally:
+        conn.close()
+
 
 @router.route("/debug/everything", methods=["GET"])
 def debug_everything():

@@ -1,0 +1,214 @@
+# backend/app/models/buyer.py
+
+from ..db.sqlite_utils import get_db_connection
+from typing import Optional, Dict, List
+
+def get_buyer_orders(buyer_id: int) -> List[Dict]:
+    """Fetches all orders placed by a specific buyer with animal and seller details."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                o.order_id,
+                o.total_amount,
+                o.order_status,
+                o.order_date,
+                a.animal_type,
+                a.breed,
+                a.category,
+                s.full_name as seller_name,
+                s.phone_number as seller_phone
+            FROM ORDERS o
+            JOIN ANIMAL a ON o.animal_id = a.animal_id
+            JOIN SELLER s ON o.seller_id = s.seller_id
+            WHERE o.buyer_id = ?
+            ORDER BY o.order_date DESC
+            LIMIT 10
+        """, (buyer_id,))
+        orders = cursor.fetchall()
+        return [dict(row) for row in orders]
+    finally:
+        conn.close()
+
+def get_buyer_stats(buyer_id: int) -> Dict:
+    """Calculates statistics for a buyer's account."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Total orders and spending
+        cursor.execute("""
+            SELECT 
+                COUNT(order_id) as total_orders,
+                SUM(total_amount) as total_spent,
+                SUM(CASE WHEN order_status = 'pending' THEN 1 ELSE 0 END) as pending_orders
+            FROM ORDERS 
+            WHERE buyer_id = ?
+        """, (buyer_id,))
+        stats = cursor.fetchone()
+        
+        # Active chats count (placeholder - requires CHAT table implementation)
+        cursor.execute("""
+            SELECT COUNT(DISTINCT seller_id) as active_chats
+            FROM ORDERS
+            WHERE buyer_id = ? AND order_status IN ('pending', 'confirmed', 'shipped')
+        """, (buyer_id,))
+        chats = cursor.fetchone()
+        
+        result = {
+            "total_orders": stats["total_orders"] or 0,
+            "total_spent": stats["total_spent"] or 0,
+            "pending_orders": stats["pending_orders"] or 0,
+            "active_chats": chats["active_chats"] or 0
+        }
+        
+        return result
+    finally:
+        conn.close()
+
+def get_recommendations(buyer_id: int, limit: int = 6) -> List[Dict]:
+    """
+    Gets recommended animals for a buyer based on:
+    - Available animals
+    - Popular categories
+    - Price range similar to previous purchases
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Get buyer's average purchase price for better recommendations
+        cursor.execute("""
+            SELECT AVG(total_amount) as avg_price
+            FROM ORDERS
+            WHERE buyer_id = ?
+        """, (buyer_id,))
+        avg_result = cursor.fetchone()
+        avg_price = avg_result["avg_price"] if avg_result and avg_result["avg_price"] else 100000
+        
+        # Fetch available animals within reasonable price range
+        cursor.execute("""
+            SELECT 
+                animal_id,
+                seller_id,
+                category,
+                animal_type,
+                breed,
+                age_months,
+                weight_kg,
+                price,
+                image_url
+            FROM ANIMAL
+            WHERE is_available = 1
+            AND price BETWEEN ? AND ?
+            ORDER BY RANDOM()
+            LIMIT ?
+        """, (avg_price * 0.5, avg_price * 2, limit))
+        
+        animals = cursor.fetchall()
+        return [dict(row) for row in animals]
+    finally:
+        conn.close()
+
+def get_buyer_cart(buyer_id: int) -> List[Dict]:
+    """
+    Fetches items in buyer's cart.
+    Note: This requires a CART table in your schema.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Check if CART table exists
+        cursor.execute("""
+            SELECT name FROM sqlite_master 
+            WHERE type='table' AND name='CART'
+        """)
+        
+        if not cursor.fetchone():
+            # Cart table doesn't exist, return empty list
+            return []
+        
+        cursor.execute("""
+            SELECT 
+                c.cart_id,
+                c.animal_id,
+                a.animal_type,
+                a.breed,
+                a.price,
+                a.image_url,
+                s.full_name as seller_name,
+                s.seller_id
+            FROM CART c
+            JOIN ANIMAL a ON c.animal_id = a.animal_id
+            JOIN SELLER s ON a.seller_id = s.seller_id
+            WHERE c.buyer_id = ? AND a.is_available = 1
+        """, (buyer_id,))
+        
+        items = cursor.fetchall()
+        return [dict(row) for row in items]
+    except Exception as e:
+        print(f"Cart fetch error: {e}")
+        return []
+    finally:
+        conn.close()
+
+def add_to_cart(buyer_id: int, animal_id: int) -> Optional[int]:
+    """
+    Adds an animal to buyer's cart.
+    Returns cart_id if successful.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Check if animal is available
+        cursor.execute("""
+            SELECT is_available FROM ANIMAL WHERE animal_id = ?
+        """, (animal_id,))
+        animal = cursor.fetchone()
+        
+        if not animal or not animal["is_available"]:
+            return None
+        
+        # Check if already in cart
+        cursor.execute("""
+            SELECT cart_id FROM CART 
+            WHERE buyer_id = ? AND animal_id = ?
+        """, (buyer_id, animal_id))
+        
+        existing = cursor.fetchone()
+        if existing:
+            return existing["cart_id"]
+        
+        # Add to cart
+        cursor.execute("""
+            INSERT INTO CART (buyer_id, animal_id)
+            VALUES (?, ?)
+        """, (buyer_id, animal_id))
+        
+        conn.commit()
+        return cursor.lastrowid
+    except Exception as e:
+        print(f"Add to cart error: {e}")
+        return None
+    finally:
+        conn.close()
+
+def remove_from_cart(buyer_id: int, animal_id: int) -> bool:
+    """Removes an animal from buyer's cart."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            DELETE FROM CART 
+            WHERE buyer_id = ? AND animal_id = ?
+        """, (buyer_id, animal_id))
+        conn.commit()
+        return cursor.rowcount > 0
+    except Exception as e:
+        print(f"Remove from cart error: {e}")
+        return False
+    finally:
+        conn.close()

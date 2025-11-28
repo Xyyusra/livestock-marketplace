@@ -20,8 +20,18 @@ function Login() {
       
       const userData = response.data.user;
       
-      // Navigate to Dashboard on success
-      navigate('/dashboard', { state: { user: userData } });
+      //Route based on user type
+      if (userData.user_type === 'buyer') {
+        navigate('/buyer-dashboard', { state: { user: userData } });
+      } else if (userData.user_type === 'seller') {
+        navigate('/dashboard', { state: { user: userData } });
+      } else {
+        // Fallback for any other user types
+        navigate('/dashboard', { state: { user: userData } });
+      }
+      
+      // // Navigate to Dashboard on success
+      // navigate('/dashboard', { state: { user: userData } });
 
     } catch (err) {
       const errorMessage = err.response?.data?.detail || "Could not connect to the backend server.";
