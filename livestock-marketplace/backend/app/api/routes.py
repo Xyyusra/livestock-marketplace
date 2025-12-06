@@ -414,27 +414,33 @@ def get_single_animal(animal_id):
 def checkout_route():
     data = request.get_json()
     
-    required = ['buyer_id', 'delivery_address', 'payment_method']
+    required = ['buyer_id', 'animal_id', 'seller_id', 'total_amount', 'delivery_address', 'payment_method']
     if not all(data.get(field) for field in required):
-        return jsonify({"detail": "Missing buyer_id, address, or payment method."}), 400
+        return jsonify({"detail": f"Missing required fields. Required: {required}"}), 400
 
-    # Ensure the buyer is logged in (optional check, but good for security)
-    # The buyer_id passed in the payload should match the authenticated user.
+    try:
+        result = create_order_transaction(
+            buyer_id=int(data['buyer_id']),
+            seller_id=int(data['seller_id']),
+            animal_id=int(data['animal_id']),
+            total_amount=float(data['total_amount']),
+            delivery_address=data['delivery_address'],
+            payment_method=data['payment_method']
+        )
+        
+        if result['success']:
+            return jsonify({
+                "message": "Order confirmed successfully!", 
+                "order_id": result['order_id']
+            }), 201
+        else:
+            return jsonify({"detail": result['error']}), 400
     
-    result = create_order_transaction(
-        buyer_id=data['buyer_id'],
-        delivery_address=data['delivery_address'],
-        payment_method=data['payment_method']
-    )
-    
-    if result['success']:
-        return jsonify({
-            "message": "Checkout complete! Orders processed.", 
-            "order_ids": result['order_ids'],
-            "total_spent": result['total_spent']
-        }), 201
-    
-    return jsonify({"detail": f"Checkout failed: {result['error']}"}), 500
+    except ValueError as e:
+        return jsonify({"detail": f"Invalid data format: {str(e)}"}), 400
+    except Exception as e:
+        print(f"Checkout error: {e}")
+        return jsonify({"detail": f"Checkout failed: {str(e)}"}), 500
 
 @router.route("/cart/add", methods=["POST"])
 def add_to_cart_route():

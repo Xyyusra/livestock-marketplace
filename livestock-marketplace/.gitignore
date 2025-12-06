@@ -25,6 +25,7 @@ wheels/
 
 # Virtual Environment
 backend/dbs/
+backend/env/
 
 # Node.js
 node_modules/

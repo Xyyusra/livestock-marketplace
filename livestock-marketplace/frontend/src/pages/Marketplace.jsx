@@ -12,6 +12,7 @@ function Marketplace() {
   const [animals, setAnimals] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [refreshMessage, setRefreshMessage] = useState('');
 
   // Fetch animals when component mounts or filter changes
   useEffect(() => {
@@ -24,6 +25,9 @@ function Marketplace() {
       const endpoint = filter === 'all' ? '/market' : `/market?category=${filter}`;
       const response = await api.get(endpoint);
       setAnimals(response.data);
+      if (refreshMessage) {
+        setRefreshMessage('');
+      }
     } catch (error) {
       console.error("Failed to fetch market data", error);
     } finally {
@@ -37,23 +41,13 @@ function Marketplace() {
         return;
     }
 
-    try {
-        // Step 1: Add item to cart
-        const cart_response = await api.post('/cart/add', {
-            buyer_id: user.buyer_id || user.user_id,
-            animal_id: animal.animal_id
-        });
-        
-        // Step 2: Confirm addition and redirect to initiate checkout
-        alert(`Successfully added ${animal.animal_type} to cart! Proceeding to checkout.`);
-          
-        // Step 3: Redirect to the Buyer Dashboard (as the checkout review page)
-        navigate('/dashboard', { state: { user } }); 
-
-    } catch (err) {
-        alert(`Failed to add item: ${err.response?.data?.detail || "Item already in cart or server error."}`);
-        console.error(err);
-    }
+    // Navigate directly to checkout page with animal data
+    navigate('/checkout', { 
+      state: { 
+        animal: animal,
+        user: user
+      } 
+    });
   };
   
   // If user state is lost (e.g., refresh), redirect to login
@@ -66,8 +60,26 @@ function Marketplace() {
     <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <h1 style={{color: '#2c3e50'}}> Mandi Marketplace</h1>
-        <div>
-          <button onClick={() => navigate('/dashboard', { state: { user } })} style={{ marginRight: '10px', padding: '8px 15px', cursor: 'pointer', border: '1px solid #ddd' }}>Dashboard</button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button 
+            onClick={fetchAnimals}
+            style={{ 
+              padding: '8px 15px', 
+              cursor: 'pointer', 
+              border: '1px solid #ddd',
+              background: '#f8f9fa',
+              borderRadius: '4px',
+              fontWeight: '500'
+            }}
+          >
+            🔄 Refresh
+          </button>
+          <button 
+            onClick={() => navigate('/buyer-dashboard', { state: { user } })} 
+            style={{ marginRight: '10px', padding: '8px 15px', cursor: 'pointer', border: '1px solid #ddd', borderRadius: '4px' }}
+          >
+            Dashboard
+          </button>
         </div>
       </header>
 

@@ -17,10 +17,12 @@ def get_buyer_orders(buyer_id: int) -> List[Dict]:
                 a.animal_type,
                 a.breed,
                 a.category,
+                a.animal_id,
                 s.full_name as seller_name,
                 s.phone_number as seller_phone
             FROM ORDERS o
-            JOIN ANIMAL a ON o.animal_id = a.animal_id
+            JOIN ORDER_ITEMS oi ON o.order_id = oi.order_id
+            JOIN ANIMAL a ON oi.animal_id = a.animal_id
             JOIN SELLER s ON o.seller_id = s.seller_id
             WHERE o.buyer_id = ?
             ORDER BY o.order_date DESC

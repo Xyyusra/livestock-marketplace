@@ -23,6 +23,7 @@ function BuyerDashboard() {
   
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showAllOrdersModal, setShowAllOrdersModal] = useState(false);
 
   useEffect(() => {
     const fetchBuyerData = async () => {
@@ -271,7 +272,7 @@ function BuyerDashboard() {
             Recent Orders
           </h3>
           <button
-            onClick={() => navigate('/orders', { state: { user } })}
+            onClick={() => setShowAllOrdersModal(true)}
             style={{
               background: 'none',
               border: 'none',
@@ -363,20 +364,13 @@ function BuyerDashboard() {
                           Review
                         </button>
                       ) : (
-                        <button 
-                          onClick={() => navigate(`/order/${order.order_id}`, { state: { user, order } })}
-                          style={{ 
-                            padding: '8px 20px', 
-                            background: 'white',
-                            color: '#666',
-                            border: '1px solid #ddd', 
-                            borderRadius: '6px', 
-                            cursor: 'pointer', 
-                            fontSize: '14px' 
-                          }}
-                        >
-                          Track
-                        </button>
+                        <span style={{ 
+                          color: '#ff9800', 
+                          fontWeight: '500',
+                          fontSize: '14px'
+                        }}>
+                          Processing...
+                        </span>
                       )}
                     </div>
                   </div>
@@ -494,6 +488,173 @@ function BuyerDashboard() {
           )}
         </div>
       </div>
+
+      {/* All Orders Modal */}
+      {showAllOrdersModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '20px'
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '12px',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
+            maxWidth: '800px',
+            width: '100%',
+            maxHeight: '80vh',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            {/* Modal Header */}
+            <div style={{
+              padding: '25px 30px',
+              borderBottom: '1px solid #e9ecef',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <h2 style={{
+                margin: 0,
+                fontSize: '22px',
+                fontWeight: '600',
+                color: '#2c3e50'
+              }}>
+                All Orders ({buyerData.orders.length})
+              </h2>
+              <button
+                onClick={() => setShowAllOrdersModal(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '28px',
+                  cursor: 'pointer',
+                  color: '#999',
+                  padding: '0',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div style={{
+              overflowY: 'auto',
+              flex: 1,
+              padding: '30px'
+            }}>
+              {buyerData.orders.length === 0 ? (
+                <p style={{
+                  textAlign: 'center',
+                  color: '#999',
+                  padding: '40px 20px',
+                  margin: 0
+                }}>
+                  No orders yet.
+                </p>
+              ) : (
+                <div>
+                  {buyerData.orders.map(order => {
+                    const statusStyle = getStatusStyle(order.order_status);
+                    return (
+                      <div
+                        key={order.order_id}
+                        style={{
+                          borderBottom: '1px solid #f0f0f0',
+                          padding: '20px 0',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <div style={{ flex: 1 }}>
+                          <div style={{ marginBottom: '8px' }}>
+                            <strong style={{ fontSize: '16px', color: '#2c3e50' }}>
+                              {order.animal_type}
+                            </strong>
+                            <span style={{ color: '#999', marginLeft: '10px', fontSize: '14px' }}>
+                              {order.breed}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '14px', color: '#666' }}>
+                            Order #{order.order_id} • Seller: {order.seller_name}
+                          </div>
+                          <div style={{ fontSize: '13px', color: '#999', marginTop: '4px' }}>
+                            {new Date(order.order_date).toLocaleDateString()}
+                          </div>
+                        </div>
+
+                        <div style={{
+                          fontSize: '18px',
+                          fontWeight: '600',
+                          color: '#2c3e50',
+                          marginRight: '30px'
+                        }}>
+                          Rs {order.total_amount.toLocaleString()}
+                        </div>
+
+                        <span style={{
+                          background: statusStyle.bg,
+                          color: statusStyle.color,
+                          padding: '6px 16px',
+                          borderRadius: '20px',
+                          fontSize: '13px',
+                          fontWeight: '500',
+                          minWidth: '100px',
+                          textAlign: 'center'
+                        }}>
+                          {statusStyle.text}
+                        </span>
+
+                        <div style={{ marginLeft: '20px' }}>
+                          {order.order_status === 'delivered' ? (
+                            <button
+                              onClick={() => navigate(`/review/${order.order_id}`, { state: { user, order } })}
+                              style={{
+                                padding: '8px 20px',
+                                background: 'white',
+                                color: '#666',
+                                border: '1px solid #ddd',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontSize: '14px'
+                              }}
+                            >
+                              Review
+                            </button>
+                          ) : (
+                            <span style={{
+                              color: '#ff9800',
+                              fontWeight: '500',
+                              fontSize: '14px'
+                            }}>
+                              Processing...
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div style={{ 
