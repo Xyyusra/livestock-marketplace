@@ -152,6 +152,8 @@ CREATE TABLE CART (
     FOREIGN KEY (animal_id) REFERENCES ANIMAL(animal_id) ON DELETE CASCADE
 );
 -- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_cart_buyer ON CART(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_cart_animal ON CART(animal_id);
 CREATE INDEX IF NOT EXISTS idx_animal_seller ON ANIMAL(seller_id);
 CREATE INDEX IF NOT EXISTS idx_animal_category ON ANIMAL(category);
 CREATE INDEX IF NOT EXISTS idx_animal_available ON ANIMAL(is_available);

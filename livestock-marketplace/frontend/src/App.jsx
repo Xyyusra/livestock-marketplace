@@ -4,11 +4,12 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Dashboard from './pages/Dashboard';
 import BuyerDashboard from './pages/BuyerDashboard';
-import './styles/main.css';
 import CreateListing from './pages/CreateListing';
 import EditListing from './pages/EditListing';
 import Marketplace from './pages/Marketplace';
 import Checkout from './pages/Checkout';
+import Cart from './pages/Cart';
+import './styles/main.css';
 
 function App() {
   return (   
@@ -24,6 +25,7 @@ function App() {
           <Route path="/seller/edit/:id" element={<EditListing />} />
           <Route path="/market" element={<Marketplace />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/cart" element={<Cart />} />
         </Routes>
       </div>
     </Router>

@@ -114,10 +114,7 @@ def get_recommendations(buyer_id: int, limit: int = 6) -> List[Dict]:
         conn.close()
 
 def get_buyer_cart(buyer_id: int) -> List[Dict]:
-    """
-    Fetches items in buyer's cart.
-    Note: This requires a CART table in your schema.
-    """
+    """Fetches items in buyer's cart with seller information."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -140,8 +137,12 @@ def get_buyer_cart(buyer_id: int) -> List[Dict]:
                 a.breed,
                 a.price,
                 a.image_url,
+                a.age_months,
+                a.weight_kg,
+                a.category,
                 s.full_name as seller_name,
-                s.seller_id
+                s.seller_id,
+                s.phone_number as seller_phone
             FROM CART c
             JOIN ANIMAL a ON c.animal_id = a.animal_id
             JOIN SELLER s ON a.seller_id = s.seller_id
@@ -156,10 +157,10 @@ def get_buyer_cart(buyer_id: int) -> List[Dict]:
     finally:
         conn.close()
 
-def add_to_cart(buyer_id: int, animal_id: int) -> Optional[int]:
+def add_to_cart(buyer_id: int, animal_id: int, seller_id: int) -> Dict:
     """
-    Adds an animal to buyer's cart.
-    Returns cart_id if successful.
+    Adds an animal to buyer's cart with seller validation.
+    If cart has items from different seller, returns error.
     """
     conn = get_db_connection()
     try:
@@ -167,12 +168,12 @@ def add_to_cart(buyer_id: int, animal_id: int) -> Optional[int]:
         
         # Check if animal is available
         cursor.execute("""
-            SELECT is_available FROM ANIMAL WHERE animal_id = ?
+            SELECT is_available, seller_id FROM ANIMAL WHERE animal_id = ?
         """, (animal_id,))
         animal = cursor.fetchone()
         
         if not animal or not animal["is_available"]:
-            return None
+            return {"success": False, "error": "Animal not available"}
         
         # Check if already in cart
         cursor.execute("""
@@ -182,7 +183,24 @@ def add_to_cart(buyer_id: int, animal_id: int) -> Optional[int]:
         
         existing = cursor.fetchone()
         if existing:
-            return existing["cart_id"]
+            return {"success": False, "error": "Item already in cart"}
+        
+        # Check if cart has items from different seller
+        cursor.execute("""
+            SELECT DISTINCT a.seller_id 
+            FROM CART c
+            JOIN ANIMAL a ON c.animal_id = a.animal_id
+            WHERE c.buyer_id = ?
+        """, (buyer_id,))
+        
+        current_seller = cursor.fetchone()
+        
+        if current_seller and current_seller["seller_id"] != seller_id:
+            return {
+                "success": False, 
+                "error": "different_seller",
+                "message": "Your cart contains items from a different seller. Clear cart to add items from this seller."
+            }
         
         # Add to cart
         cursor.execute("""
@@ -191,10 +209,10 @@ def add_to_cart(buyer_id: int, animal_id: int) -> Optional[int]:
         """, (buyer_id, animal_id))
         
         conn.commit()
-        return cursor.lastrowid
+        return {"success": True, "cart_id": cursor.lastrowid}
     except Exception as e:
         print(f"Add to cart error: {e}")
-        return None
+        return {"success": False, "error": str(e)}
     finally:
         conn.close()
 
@@ -212,5 +230,87 @@ def remove_from_cart(buyer_id: int, animal_id: int) -> bool:
     except Exception as e:
         print(f"Remove from cart error: {e}")
         return False
+    finally:
+        conn.close()
+
+def clear_cart(buyer_id: int) -> bool:
+    """Clears all items from buyer's cart."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM CART WHERE buyer_id = ?", (buyer_id,))
+        conn.commit()
+        return True
+    except Exception as e:
+        print(f"Clear cart error: {e}")
+        return False
+    finally:
+        conn.close()
+
+def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> Dict:
+    """
+    Processes checkout for all items in cart from the same seller.
+    Creates a single order with multiple ORDER_ITEMS.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Get all cart items
+        cursor.execute("""
+            SELECT c.animal_id, a.price, a.seller_id
+            FROM CART c
+            JOIN ANIMAL a ON c.animal_id = a.animal_id
+            WHERE c.buyer_id = ? AND a.is_available = 1
+        """, (buyer_id,))
+        
+        cart_items = cursor.fetchall()
+        
+        if not cart_items:
+            return {"success": False, "error": "Cart is empty or items unavailable"}
+        
+        # Verify all items are from same seller
+        seller_ids = set(item["seller_id"] for item in cart_items)
+        if len(seller_ids) > 1:
+            return {"success": False, "error": "Cart contains items from multiple sellers"}
+        
+        seller_id = cart_items[0]["seller_id"]
+        total_amount = sum(item["price"] for item in cart_items)
+        
+        # Create order
+        cursor.execute("""
+            INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status, delivery_address)
+            VALUES (?, ?, ?, 'confirmed', ?)
+        """, (buyer_id, seller_id, total_amount, delivery_address))
+        order_id = cursor.lastrowid
+        
+        # Add order items
+        for item in cart_items:
+            cursor.execute("""
+                INSERT INTO ORDER_ITEMS (order_id, animal_id, price_at_purchase)
+                VALUES (?, ?, ?)
+            """, (order_id, item["animal_id"], item["price"]))
+            
+            # Mark animal as unavailable
+            cursor.execute("""
+                UPDATE ANIMAL SET is_available = 0 WHERE animal_id = ?
+            """, (item["animal_id"],))
+        
+        # Create payment record
+        cursor.execute("""
+            INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount)
+            VALUES (?, ?, 'completed', ?)
+        """, (order_id, payment_method, total_amount))
+        
+        # Clear cart
+        cursor.execute("DELETE FROM CART WHERE buyer_id = ?", (buyer_id,))
+        
+        conn.commit()
+        return {"success": True, "order_id": order_id}
+        
+    except Exception as e:
+        conn.rollback()
+        print(f"Checkout error: {e}")
+        return {"success": False, "error": str(e)}
     finally:
         conn.close()

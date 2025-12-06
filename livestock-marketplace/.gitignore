@@ -58,3 +58,4 @@ backend/app/static/uploads/*
 db/migrations/
 .sqlite
 *.db
+backend/*.db
