@@ -3,11 +3,9 @@ import time
 from werkzeug.utils import secure_filename
 from flask import Blueprint, request, jsonify, current_app
 
-# --- IMPORTS ---
 from .auth import attempt_login, register_user
 from ..db.sqlite_utils import get_db_connection
 
-# Model Imports
 from ..models.livestock import (
     create_animal, 
     get_seller_listings, 
@@ -20,8 +18,9 @@ from ..models.livestock import (
 from ..models.seller import (
     get_seller_orders, 
     update_order_status,
-    get_seller_reviews,        # New Import
-    get_seller_rating_metrics  # New Import
+    get_seller_reviews,
+    get_seller_rating_metrics,
+    get_seller_revenue_history
 )
 from ..models.transactions import create_order_transaction
 from ..models.buyer import (
@@ -38,12 +37,10 @@ from ..models.buyer import (
 
 router = Blueprint('api_bp', __name__)
 
-# --- CONFIG ---
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
 
 # ==========================================
 # 1. AUTHENTICATION
@@ -90,21 +87,34 @@ def register_endpoint():
     
     return jsonify({"detail": "Email already exists or invalid data"}), 409
 
-
 # ==========================================
 # 2. SELLER DASHBOARD, ORDERS & REVIEWS
 # ==========================================
 
 @router.route("/seller/dashboard", methods=["GET"])
 def seller_dashboard_data():
+    """
+    Enhanced seller dashboard using vw_seller_stats view.
+    Includes listings, comprehensive stats, and revenue history.
+    """
     seller_id = request.args.get('seller_id')
     if not seller_id:
         return jsonify({"detail": "Seller ID required"}), 400
-        
-    listings = get_seller_listings(int(seller_id))
-    stats = get_seller_stats(int(seller_id))
     
-    return jsonify({ "listings": listings, "stats": stats }), 200
+    try:
+        seller_id = int(seller_id)
+        listings = get_seller_listings(seller_id)
+        stats = get_seller_stats(seller_id)  # Uses vw_seller_stats view
+        revenue_history = get_seller_revenue_history(seller_id)
+        
+        return jsonify({ 
+            "listings": listings, 
+            "stats": stats,
+            "revenue_history": revenue_history
+        }), 200
+    except Exception as e:
+        print(f"Dashboard error: {e}")
+        return jsonify({"detail": "Failed to fetch dashboard data"}), 500
 
 @router.route("/seller/orders", methods=["GET"])
 def get_seller_orders_route():
@@ -117,6 +127,10 @@ def get_seller_orders_route():
 
 @router.route("/order/status/<int:order_id>", methods=["PUT"])
 def update_order_status_route(order_id):
+    """
+    Updates order status. Triggers automatically handle:
+    - Relisting animals if cancelled (trg_relist_animal_on_cancel)
+    """
     data = request.get_json()
     new_status = data.get('status')
     
@@ -124,13 +138,16 @@ def update_order_status_route(order_id):
         return jsonify({"detail": "Invalid status."}), 400
 
     if update_order_status(order_id, new_status):
-        return jsonify({"message": f"Order {order_id} status updated to {new_status}"}), 200
+        message = f"Order {order_id} status updated to {new_status}"
+        if new_status == 'cancelled':
+            message += " (Animals automatically relisted)"
+        return jsonify({"message": message}), 200
     
-    return jsonify({"detail": "Order not found or update failed."}, 404)
+    return jsonify({"detail": "Order not found or update failed."}), 404
 
 @router.route("/sellers/<int:seller_id>/reviews", methods=["GET"])
 def get_seller_reviews_route(seller_id):
-    """Fetches all detailed reviews for a specific seller."""
+    """Fetches all reviews for a seller."""
     try:
         reviews = get_seller_reviews(seller_id)
         return jsonify(reviews), 200
@@ -138,6 +155,18 @@ def get_seller_reviews_route(seller_id):
         print(f"Error fetching reviews: {e}")
         return jsonify({"detail": "Failed to fetch reviews"}), 500
 
+@router.route("/sellers/<int:seller_id>/stats", methods=["GET"])
+def get_seller_public_stats(seller_id):
+    """
+    Public endpoint for seller stats (used on animal detail pages).
+    Uses vw_seller_stats view.
+    """
+    try:
+        stats = get_seller_stats(seller_id)
+        return jsonify(stats), 200
+    except Exception as e:
+        print(f"Error fetching seller stats: {e}")
+        return jsonify({"detail": "Failed to fetch stats"}), 500
 
 # ==========================================
 # 3. ANIMAL MANAGEMENT (CRUD) & MARKET
@@ -145,7 +174,10 @@ def get_seller_reviews_route(seller_id):
 
 @router.route("/animals", methods=["POST"])
 def create_listing_endpoint():
-    # 1. Handle Text Data
+    """
+    Creates animal listing. Triggers automatically:
+    - Mark as available by default
+    """
     seller_id = request.form.get('seller_id')
     category = request.form.get('category')
     animal_type = request.form.get('animal_type')
@@ -154,7 +186,6 @@ def create_listing_endpoint():
     if not all([seller_id, category, animal_type, price]):
         return jsonify({"detail": "Missing required fields"}), 400
 
-    # 2. Handle Image Upload
     image_url = ""
     if 'image' in request.files:
         file = request.files['image']
@@ -168,7 +199,6 @@ def create_listing_endpoint():
             file.save(os.path.join(upload_folder, unique_filename))
             image_url = f"/static/uploads/{unique_filename}"
 
-    # 3. Save to Database
     animal_id = create_animal(
         seller_id=int(seller_id),
         category=category,
@@ -213,38 +243,62 @@ def update_listing(animal_id):
 
 @router.route("/animals/<int:animal_id>", methods=["GET"])
 def get_animal_details(animal_id):
-    """Fetches detailed info about a specific animal including Seller ratings."""
+    """
+    Fetches animal details using vw_available_animals view.
+    Includes seller ratings automatically.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # 1. Fetch Animal and basic Seller info
+        # Use the view for complete animal and seller info
         cursor.execute("""
             SELECT 
-                a.*,
-                s.full_name as seller_name,
-                s.phone_number as seller_phone,
-                s.verification_status,
-                s.seller_id 
-            FROM ANIMAL a
-            JOIN SELLER s ON a.seller_id = s.seller_id
-            WHERE a.animal_id = ?
+                animal_id,
+                seller_id,
+                category,
+                animal_type,
+                breed,
+                age_months,
+                weight_kg,
+                price,
+                image_url,
+                description,
+                health_status,
+                upload_date,
+                seller_name,
+                seller_phone,
+                seller_avg_rating,
+                seller_review_count
+            FROM vw_available_animals
+            WHERE animal_id = ?
         """, (animal_id,))
         
         animal = cursor.fetchone()
         
         if not animal:
-            return jsonify({"detail": "Animal not found"}), 404
-        
-        animal_dict = dict(animal)
-        
-        # 2. Fetch Review Metrics using the seller_id
-        seller_id = animal_dict['seller_id']
-        rating_metrics = get_seller_rating_metrics(seller_id)
-        
-        # 3. Combine and return the data
-        animal_dict['seller_rating'] = rating_metrics['average_rating']
-        animal_dict['seller_review_count'] = rating_metrics['review_count']
+            # Try fetching from main table if not in view (might be unavailable)
+            cursor.execute("""
+                SELECT 
+                    a.*,
+                    s.full_name as seller_name,
+                    s.phone_number as seller_phone
+                FROM ANIMAL a
+                JOIN SELLER s ON a.seller_id = s.seller_id
+                WHERE a.animal_id = ?
+            """, (animal_id,))
+            animal = cursor.fetchone()
+            
+            if not animal:
+                return jsonify({"detail": "Animal not found"}), 404
+            
+            animal_dict = dict(animal)
+            # Get seller ratings separately
+            rating_metrics = get_seller_rating_metrics(animal_dict['seller_id'])
+            animal_dict['seller_avg_rating'] = rating_metrics['average_rating']
+            animal_dict['seller_review_count'] = rating_metrics['review_count']
+        else:
+            animal_dict = dict(animal)
         
         return jsonify({"animal": animal_dict}), 200
             
@@ -257,8 +311,8 @@ def get_animal_details(animal_id):
 @router.route("/market", methods=["GET"])
 def browse_marketplace():
     """
-    Combined Market Route: Supports browsing with filters.
-    Usage: /market?category=Cow&min_price=1000
+    Browse marketplace using vw_available_animals view.
+    Includes seller ratings in results.
     """
     category = request.args.get('category')
     min_price = request.args.get('min_price')
@@ -268,31 +322,41 @@ def browse_marketplace():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        
+        # Use the view for marketplace listings
         query = """
             SELECT 
-                a.animal_id, a.category, a.animal_type, a.breed, 
-                a.age_months, a.weight_kg, a.price, a.image_url, a.description, a.seller_id,
-                s.full_name as seller_name, s.verification_status
-            FROM ANIMAL a
-            JOIN SELLER s ON a.seller_id = s.seller_id
-            WHERE a.is_available = 1
+                animal_id, 
+                category, 
+                animal_type, 
+                breed, 
+                age_months, 
+                weight_kg, 
+                price, 
+                image_url, 
+                description, 
+                seller_id,
+                seller_name,
+                seller_avg_rating,
+                seller_review_count
+            FROM vw_available_animals
+            WHERE 1=1
         """
         params = []
         
         if category and category.lower() != 'all':
-            query += " AND LOWER(a.category) = LOWER(?)"
+            query += " AND LOWER(category) = LOWER(?)"
             params.append(category)
         
         if min_price:
-            query += " AND a.price >= ?"
+            query += " AND price >= ?"
             params.append(float(min_price))
         
         if max_price:
-            query += " AND a.price <= ?"
+            query += " AND price <= ?"
             params.append(float(max_price))
         
-        # FIX: Changed 'created_at' to 'upload_date'
-        query += " ORDER BY a.upload_date DESC LIMIT ?"
+        query += " ORDER BY upload_date DESC, seller_avg_rating DESC LIMIT ?"
         params.append(int(limit))
         
         cursor.execute(query, params)
@@ -302,22 +366,24 @@ def browse_marketplace():
     finally:
         conn.close()
 
-
 # ==========================================
 # 4. BUYER DASHBOARD, CART & CHECKOUT
 # ==========================================
 
 @router.route("/buyer/dashboard", methods=["GET"])
 def buyer_dashboard_data():
+    """
+    Enhanced buyer dashboard using vw_buyer_order_summary view.
+    """
     buyer_id = request.args.get('buyer_id')
     if not buyer_id:
         return jsonify({"detail": "Buyer ID required"}), 400
     
     try:
         buyer_id = int(buyer_id)
-        orders = get_buyer_orders(buyer_id)
+        orders = get_buyer_orders(buyer_id)  # Uses vw_buyer_order_summary
         stats = get_buyer_stats(buyer_id)
-        recommendations = get_recommendations(buyer_id)
+        recommendations = get_recommendations(buyer_id)  # Uses vw_available_animals
         
         return jsonify({
             "orders": orders,
@@ -393,7 +459,11 @@ def clear_cart_endpoint():
 
 @router.route("/checkout/cart", methods=["POST"])
 def checkout_cart_route():
-    """Checkout entire cart"""
+    """
+    Checkout cart. Triggers automatically handle:
+    - Marking animals unavailable (trg_mark_animal_unavailable)
+    - Updating seller revenue (trg_update_seller_revenue)
+    """
     data = request.get_json()
     buyer_id = data.get('buyer_id')
     delivery_address = data.get('delivery_address')
@@ -410,7 +480,7 @@ def checkout_cart_route():
     
     if result['success']:
         return jsonify({
-            "message": "Order confirmed successfully!", 
+            "message": "Order confirmed! Animals marked unavailable and seller revenue updated.", 
             "order_id": result['order_id']
         }), 201
     else:
@@ -418,7 +488,9 @@ def checkout_cart_route():
 
 @router.route("/checkout", methods=["POST"])
 def checkout_single_item_route():
-    """Checkout single item (Buy Now)"""
+    """
+    Checkout single item. Triggers handle availability and revenue.
+    """
     data = request.get_json()
     
     required = ['buyer_id', 'animal_id', 'seller_id', 'total_amount', 'delivery_address', 'payment_method']
@@ -437,7 +509,7 @@ def checkout_single_item_route():
         
         if result['success']:
             return jsonify({
-                "message": "Order confirmed successfully!", 
+                "message": "Order confirmed! Triggers handled availability and revenue.", 
                 "order_id": result['order_id']
             }), 201
         else:
@@ -445,13 +517,16 @@ def checkout_single_item_route():
     except Exception as e:
         return jsonify({"detail": f"Checkout failed: {str(e)}"}), 500
 
-
 # ==========================================
 # 5. REVIEWS
 # ==========================================
 
 @router.route("/review", methods=["POST"])
 def review_submission():
+    """
+    Submit review. The trg_prevent_duplicate_review trigger
+    automatically prevents duplicate reviews for the same order.
+    """
     data = request.get_json()
     required_fields = ['buyer_id', 'seller_id', 'order_id', 'rating', 'comment']
     
@@ -470,7 +545,7 @@ def review_submission():
         if success:
             return jsonify({"message": "Review submitted successfully!"}), 201
         else:
-            return jsonify({"detail": "Review failed. Order may not be delivered or data mismatch."}), 403
+            return jsonify({"detail": "Review failed. Order may not be delivered, already reviewed, or data mismatch."}), 403
             
     except ValueError:
         return jsonify({"detail": "Invalid format for IDs or rating."}), 400
@@ -478,9 +553,8 @@ def review_submission():
         print(f"Route review error: {e}")
         return jsonify({"detail": "Server error during review submission."}), 500
 
-
 # ==========================================
-# 6. DEBUG
+# 6. DEBUG & ANALYTICS
 # ==========================================
 
 @router.route("/debug/everything", methods=["GET"])
@@ -493,5 +567,36 @@ def debug_everything():
             "ALL_SELLERS": [dict(row) for row in sellers],
             "ALL_ANIMALS": [dict(row) for row in animals],
         })
+    finally:
+        conn.close()
+
+@router.route("/debug/views", methods=["GET"])
+def debug_views():
+    """Test endpoint to verify all views are working."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Test each view
+        cursor.execute("SELECT COUNT(*) as count FROM vw_available_animals")
+        available_count = cursor.fetchone()
+        
+        cursor.execute("SELECT COUNT(*) as count FROM vw_buyer_order_summary")
+        order_summary_count = cursor.fetchone()
+        
+        cursor.execute("SELECT COUNT(*) as count FROM vw_seller_stats")
+        seller_stats_count = cursor.fetchone()
+        
+        return jsonify({
+            "views_status": "operational",
+            "vw_available_animals": dict(available_count),
+            "vw_buyer_order_summary": dict(order_summary_count),
+            "vw_seller_stats": dict(seller_stats_count)
+        }), 200
+    except Exception as e:
+        return jsonify({
+            "views_status": "error",
+            "error": str(e)
+        }), 500
     finally:
         conn.close()

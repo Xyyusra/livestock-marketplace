@@ -8,7 +8,6 @@ def get_seller_orders(seller_id: int) -> List[Dict]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        # Query: Uses multiple joins to get order, item, and buyer details
         cursor.execute("""
             SELECT 
                 o.order_id, o.order_date, o.total_amount, o.order_status, 
@@ -27,78 +26,80 @@ def get_seller_orders(seller_id: int) -> List[Dict]:
         conn.close()
 
 def update_order_status(order_id: int, new_status: str) -> bool:
-    """Updates the order_status in the ORDERS table."""
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            UPDATE ORDERS
-            SET order_status = ?
-            WHERE order_id = ?
-        """, (new_status, order_id))
-        conn.commit()
-        return cursor.rowcount > 0
-    finally:
-        conn.close()
-# backend/app/models/seller.py
-
-# backend/app/models/seller.py (CLEANED UP)
-
-def update_order_status(order_id: int, new_status: str) -> bool:
-    """Updates the order_status in the ORDERS table and handles relisting if cancelled."""
+    """
+    Updates the order_status in the ORDERS table.
+    The trg_relist_animal_on_cancel trigger will automatically relist animals if cancelled.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # 1. Update the Order Status
+        # Update the Order Status - trigger handles relisting automatically
         cursor.execute("""
             UPDATE ORDERS
             SET order_status = ?
             WHERE order_id = ?
         """, (new_status, order_id))
         
-        # 2. IMPORTANT: ONLY relist if cancelled. The trigger handles setting is_available=0 on sale.
-        if new_status == 'cancelled':
-            cursor.execute("""
-                UPDATE ANIMAL
-                SET is_available = 1 -- Relist the animal
-                WHERE animal_id = (
-                    SELECT animal_id FROM ORDER_ITEMS WHERE order_id = ? LIMIT 1
-                )
-            """, (order_id,))
-            
         conn.commit()
-        return cursor.rowcount > 0
+        
+        if cursor.rowcount > 0:
+            if new_status == 'cancelled':
+                print(f"Order {order_id} cancelled - trigger will relist animals automatically")
+            return True
+        return False
+    except Exception as e:
+        print(f"Error updating order status: {e}")
+        conn.rollback()
+        return False
     finally:
         conn.close()
-# backend/app/models/seller.py (Add this new function)
 
 def get_seller_rating_metrics(seller_id: int) -> Dict:
-    """Calculates the average rating and total review count for a seller."""
+    """
+    Calculates the average rating and total review count for a seller.
+    Can use vw_seller_stats view for consistency.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        
+        # Try using the view first
         cursor.execute("""
             SELECT 
-                CAST(AVG(rating) AS REAL) AS average_rating, 
-                COUNT(review_id) AS review_count
-            FROM REVIEW
+                average_rating, 
+                total_reviews as review_count
+            FROM vw_seller_stats
             WHERE seller_id = ?
         """, (seller_id,))
         
         metrics = cursor.fetchone()
         
-        # Handle case where seller has no reviews (AVG returns None)
-        return {
-            "average_rating": round(metrics["average_rating"] or 0, 1),
-            "review_count": metrics["review_count"] or 0
-        }
+        if metrics:
+            return {
+                "average_rating": round(metrics["average_rating"] or 0, 1),
+                "review_count": metrics["review_count"] or 0
+            }
+        else:
+            # Fallback to direct calculation if view doesn't have data yet
+            cursor.execute("""
+                SELECT 
+                    CAST(AVG(rating) AS REAL) AS average_rating, 
+                    COUNT(review_id) AS review_count
+                FROM REVIEW
+                WHERE seller_id = ?
+            """, (seller_id,))
+            
+            direct_metrics = cursor.fetchone()
+            return {
+                "average_rating": round(direct_metrics["average_rating"] or 0, 1),
+                "review_count": direct_metrics["review_count"] or 0
+            }
     finally:
         conn.close()
-# backend/app/models/seller.py
 
 def get_seller_reviews(seller_id: int) -> List[Dict]:
-    """Fetches all detailed reviews for a seller."""
+    """Fetches all detailed reviews for a seller with items bought."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -109,7 +110,6 @@ def get_seller_reviews(seller_id: int) -> List[Dict]:
                 r.comment, 
                 r.review_date,
                 b.full_name as buyer_name,
-                -- Combine multiple items into one string if an order had a cart
                 GROUP_CONCAT(a.animal_type || ' (' || a.breed || ')', ', ') as items_bought
             FROM REVIEW r
             JOIN BUYER b ON r.buyer_id = b.buyer_id
@@ -123,5 +123,100 @@ def get_seller_reviews(seller_id: int) -> List[Dict]:
         
         reviews = cursor.fetchall()
         return [dict(row) for row in reviews]
+    finally:
+        conn.close()
+
+def get_seller_stats(seller_id: int) -> Dict:
+    """
+    Fetches comprehensive seller statistics using the vw_seller_stats view.
+    Falls back to manual calculation if view is not available.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Try using the view first
+        cursor.execute("""
+            SELECT 
+                seller_id,
+                full_name,
+                total_orders,
+                total_revenue,
+                pending_orders,
+                active_listings,
+                average_rating,
+                total_reviews
+            FROM vw_seller_stats
+            WHERE seller_id = ?
+        """, (seller_id,))
+        
+        stats = cursor.fetchone()
+        
+        if stats:
+            return dict(stats)
+        else:
+            # Fallback: Calculate manually if view doesn't exist or has no data
+            cursor.execute("""
+                SELECT 
+                    COUNT(DISTINCT o.order_id) as total_orders,
+                    IFNULL(SUM(o.total_amount), 0) as total_revenue,
+                    COUNT(DISTINCT CASE WHEN o.order_status = 'pending' THEN o.order_id END) as pending_orders
+                FROM ORDERS o
+                WHERE o.seller_id = ?
+            """, (seller_id,))
+            order_stats = cursor.fetchone()
+            
+            cursor.execute("""
+                SELECT COUNT(*) as active_listings
+                FROM ANIMAL
+                WHERE seller_id = ? AND is_available = 1
+            """, (seller_id,))
+            listing_stats = cursor.fetchone()
+            
+            cursor.execute("""
+                SELECT 
+                    CAST(AVG(rating) AS REAL) as average_rating,
+                    COUNT(review_id) as total_reviews
+                FROM REVIEW
+                WHERE seller_id = ?
+            """, (seller_id,))
+            review_stats = cursor.fetchone()
+            
+            return {
+                "seller_id": seller_id,
+                "full_name": "",
+                "total_orders": order_stats["total_orders"] or 0,
+                "total_revenue": order_stats["total_revenue"] or 0,
+                "pending_orders": order_stats["pending_orders"] or 0,
+                "active_listings": listing_stats["active_listings"] or 0,
+                "average_rating": round(review_stats["average_rating"] or 0, 1),
+                "total_reviews": review_stats["total_reviews"] or 0
+            }
+    finally:
+        conn.close()
+
+def get_seller_revenue_history(seller_id: int, months: int = 6) -> List[Dict]:
+    """
+    Gets monthly revenue history for charts/analytics.
+    Returns data for the last N months.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                strftime('%Y-%m', order_date) as month,
+                COUNT(order_id) as orders_count,
+                SUM(total_amount) as revenue
+            FROM ORDERS
+            WHERE seller_id = ? 
+                AND order_status IN ('confirmed', 'processing', 'shipped', 'delivered')
+                AND order_date >= date('now', '-' || ? || ' months')
+            GROUP BY month
+            ORDER BY month DESC
+        """, (seller_id, months))
+        
+        history = cursor.fetchall()
+        return [dict(row) for row in history]
     finally:
         conn.close()

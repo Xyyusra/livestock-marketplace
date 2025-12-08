@@ -1,7 +1,7 @@
 # backend/app/models/livestock.py
 
 from ..db.sqlite_utils import get_db_connection 
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 
 def get_seller_by_email(email: str) -> Optional[Dict]:
     """Fetches a seller's record by email."""
@@ -24,8 +24,6 @@ def get_buyer_by_email(email: str) -> Optional[Dict]:
         return dict(buyer) if buyer else None
     finally:
         conn.close()
-
-# --- NEW FUNCTIONS FOR SIGNUP ---
 
 def create_buyer(full_name: str, phone_number: str, email: str, address: str, password_hash: str) -> int:
     """Inserts a new buyer into the BUYER table and returns their new ID."""
@@ -54,6 +52,7 @@ def create_seller(cnic: str, full_name: str, phone_number: str, email: str, addr
         return cursor.lastrowid
     finally:
         conn.close()
+
 def create_animal(seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url=''):
     """Inserts a new animal listing into the ANIMAL table."""
     conn = get_db_connection()
@@ -79,8 +78,7 @@ def get_seller_listings(seller_id: int):
         cursor.execute("""
             SELECT * FROM ANIMAL 
             WHERE seller_id = ? 
-            AND is_available = 1
-            ORDER BY is_available DESC
+            ORDER BY is_available DESC, upload_date DESC
         """, (seller_id,))
         animals = cursor.fetchall()
         return [dict(row) for row in animals]
@@ -101,7 +99,6 @@ def get_seller_stats(seller_id: int):
         """, (seller_id,))
         stats = cursor.fetchone()
         
-        # Handle cases where result is None or fields are None
         result = {"total_sales": 0, "total_revenue": 0}
         if stats:
             result["total_sales"] = stats["total_sales"] or 0
@@ -110,10 +107,6 @@ def get_seller_stats(seller_id: int):
         return result
     finally:
         conn.close()
-        
-# backend/app/models/livestock.py
-
-# ... existing functions ...
 
 def delete_animal_db(animal_id, seller_id):
     """Deletes an animal listing (only if it belongs to that seller)."""
@@ -122,11 +115,9 @@ def delete_animal_db(animal_id, seller_id):
         cursor = conn.cursor()
         cursor.execute("DELETE FROM ANIMAL WHERE animal_id = ? AND seller_id = ?", (animal_id, seller_id))
         conn.commit()
-        return cursor.rowcount > 0 # Returns True if a row was deleted
+        return cursor.rowcount > 0
     finally:
         conn.close()
-
-# backend/app/models/livestock.py
 
 def update_animal_db(animal_id, seller_id, data):
     """Updates listing details."""
@@ -148,6 +139,7 @@ def update_animal_db(animal_id, seller_id, data):
         return cursor.rowcount > 0
     finally:
         conn.close()
+
 def get_animal_by_id(animal_id: int):
     """Fetches a single animal record by its ID."""
     conn = get_db_connection()
@@ -158,22 +150,24 @@ def get_animal_by_id(animal_id: int):
         return dict(animal) if animal else None
     finally:
         conn.close()
+
 def get_available_animals(category=None):
-    """Fetches all unsold animals, optionally filtered by category."""
+    """
+    Fetches all unsold animals using the vw_available_animals view.
+    This includes seller info and ratings.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         if category and category != 'all':
-            # We use LOWER() to make it case-insensitive (e.g., 'Cow' matches 'cow')
             cursor.execute("""
-                SELECT * FROM ANIMAL 
-                WHERE is_available = 1 AND LOWER(category) = LOWER(?)
+                SELECT * FROM vw_available_animals 
+                WHERE LOWER(category) = LOWER(?)
                 ORDER BY upload_date DESC
-             """, (category,))
+            """, (category,))
         else:
             cursor.execute("""
-                SELECT * FROM ANIMAL 
-                WHERE is_available = 1
+                SELECT * FROM vw_available_animals 
                 ORDER BY upload_date DESC
             """)
         animals = cursor.fetchall()

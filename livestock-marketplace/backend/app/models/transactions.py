@@ -5,8 +5,12 @@ from ..db.sqlite_utils import get_db_connection
 def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, delivery_address, payment_method):
     """
     Executes the full purchase transaction with Atomicity (ACID).
-    Inserts into ORDERS, ORDER_ITEMS, and PAYMENT. 
-    Updates ANIMAL.is_available to mark as sold.
+    
+    NOTE: The trigger 'trg_mark_animal_unavailable' automatically marks 
+    the animal as unavailable when ORDER_ITEMS is inserted.
+    
+    NOTE: The trigger 'trg_update_seller_revenue' automatically updates
+    seller's total_revenue when ORDERS is inserted.
     
     Args:
         buyer_id: ID of the buyer
@@ -38,6 +42,7 @@ def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, deliv
         order_id = cursor.lastrowid
 
         # 3. Insert into ORDER_ITEMS
+        # TRIGGER FIRES HERE: trg_mark_animal_unavailable sets is_available = 0
         animal_price = animal['price']
         cursor.execute("""
             INSERT INTO ORDER_ITEMS (order_id, animal_id, price_at_purchase)
@@ -50,12 +55,10 @@ def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, deliv
             VALUES (?, ?, 'completed', ?)
         """, (order_id, payment_method, total_amount))
         
-        # 5. Mark animal as unavailable (sold)
-        cursor.execute("""
-            UPDATE ANIMAL SET is_available = 0 WHERE animal_id = ?
-        """, (animal_id,))
+        # NOTE: No need to manually update ANIMAL.is_available or SELLER.total_revenue
+        # Triggers handle this automatically!
 
-        # 6. Commit the transaction
+        # 5. Commit the transaction
         conn.commit()
         return {"success": True, "order_id": order_id}
 

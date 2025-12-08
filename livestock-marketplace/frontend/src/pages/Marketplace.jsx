@@ -1,6 +1,6 @@
 // frontend/src/pages/Marketplace.jsx
 
-import React, { useEffect, useState, useCallback } from 'react'; // <-- ADDED useCallback
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 
@@ -17,11 +17,6 @@ function Marketplace() {
     const [pendingAnimal, setPendingAnimal] = useState(null);
     const [currentCartSeller, setCurrentCartSeller] = useState(null);
 
-    // =======================================================
-    // 1. STABILIZED DATA FETCHING FUNCTIONS
-    // =======================================================
-
-    // FIX 1: Stabilize fetchCartCount
     const fetchCartCount = useCallback(async () => {
         try {
             const buyerId = user.buyer_id || user.user_id;
@@ -29,7 +24,6 @@ function Marketplace() {
             const cartItems = response.data.cart;
             setCartCount(cartItems.length);
             
-            // Store the current cart's seller info
             if (cartItems.length > 0) {
                 setCurrentCartSeller({
                     name: cartItems[0].seller_name,
@@ -41,23 +35,23 @@ function Marketplace() {
         } catch (error) {
             console.error("Failed to fetch cart count", error);
         }
-    }, [user]); // Depends only on user
+    }, [user]);
 
-    // FIX 2: Stabilize fetchAnimals
+    // ENHANCED: Fetch animals with seller ratings from vw_available_animals
     const fetchAnimals = useCallback(async () => {
         setLoading(true);
         try {
             const endpoint = filter === 'all' ? '/market' : `/market?category=${filter}`;
             const response = await api.get(endpoint);
+            // Data now includes seller_avg_rating and seller_review_count from view
             setAnimals(response.data);
         } catch (error) {
             console.error("Failed to fetch market data", error);
         } finally {
             setLoading(false);
         }
-    }, [filter]); // Depends only on the filter state
+    }, [filter]);
 
-    // FIX 3: Stabilize other handler functions
     const handleClearAndAdd = useCallback(async () => {
         try {
             const buyerId = user.buyer_id || user.user_id;
@@ -77,7 +71,7 @@ function Marketplace() {
         } catch (error) {
             alert("❌ Failed to update cart");
         }
-    }, [user, pendingAnimal, fetchCartCount]); // Dependencies: user, pendingAnimal, fetchCartCount
+    }, [user, pendingAnimal, fetchCartCount]);
 
     const handleAddToCart = useCallback(async (animal) => {
         if (!user || user.user_type !== 'buyer') {
@@ -107,7 +101,7 @@ function Marketplace() {
                 alert(error.response?.data?.message || "Failed to add to cart");
             }
         }
-    }, [user, fetchCartCount]); // Dependency: user, fetchCartCount
+    }, [user, fetchCartCount]);
 
     const handleBuy = useCallback((animal) => {
         if (!user || user.user_type !== 'buyer') {
@@ -121,27 +115,32 @@ function Marketplace() {
                 user: user
             } 
         });
-    }, [user, navigate]); // Dependency: user, navigate
+    }, [user, navigate]);
 
-
-    // =======================================================
-    // 2. EFFECT HOOK (Fixes the dependency warning)
-    // =======================================================
     useEffect(() => {
         fetchAnimals();
         if (user && user.user_type === 'buyer') {
             fetchCartCount();
         }
-    }, [filter, fetchAnimals, fetchCartCount, user]); // FIX: Added all three dependencies
-
-    // =======================================================
-    // 3. UI RENDERING
-    // =======================================================
+    }, [filter, fetchAnimals, fetchCartCount, user]);
 
     if (!user) {
         navigate('/login', { replace: true });
         return null;
     }
+
+    // Helper to render star rating
+    const renderStars = (rating) => {
+        const fullStars = Math.floor(rating);
+        const hasHalfStar = rating % 1 >= 0.5;
+        return (
+            <span style={{ color: '#ffc107', fontSize: '14px' }}>
+                {'★'.repeat(fullStars)}
+                {hasHalfStar && '⯨'}
+                {'☆'.repeat(5 - fullStars - (hasHalfStar ? 1 : 0))}
+            </span>
+        );
+    };
 
     return (
         <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
@@ -266,7 +265,7 @@ function Marketplace() {
                 ))}
             </div>
 
-            {/* Grid of Animals */}
+            {/* Grid of Animals - ENHANCED with seller ratings */}
             {loading ? (
                 <p style={{textAlign: 'center', padding: '50px'}}>Loading animals...</p>
             ) : (
@@ -275,8 +274,28 @@ function Marketplace() {
                         <p style={{gridColumn: '1 / -1', color: '#777', fontStyle: 'italic'}}>No animals found in this category.</p>
                     ) : (
                         animals.map(animal => (
-                            <div key={animal.animal_id}onClick={() => navigate(`/animal/${animal.animal_id}`, { state: { user } })} style={{ background: 'white', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 4px 15px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column' }}>
-                                
+                            <div 
+                                key={animal.animal_id}
+                                onClick={() => navigate(`/animal/${animal.animal_id}`, { state: { user } })} 
+                                style={{ 
+                                    background: 'white', 
+                                    borderRadius: '12px', 
+                                    overflow: 'hidden', 
+                                    boxShadow: '0 4px 15px rgba(0,0,0,0.1)', 
+                                    display: 'flex', 
+                                    flexDirection: 'column',
+                                    cursor: 'pointer',
+                                    transition: 'transform 0.2s, box-shadow 0.2s'
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(-4px)';
+                                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.15)';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'translateY(0)';
+                                    e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.1)';
+                                }}
+                            >
                                 {/* Image */}
                                 <div style={{ height: '200px', background: '#ecf0f1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                                     {animal.image_url ? (
@@ -296,12 +315,39 @@ function Marketplace() {
                                     <p style={{ color: '#7f8c8d', fontSize: '0.9em', margin: '0 0 10px 0' }}>
                                         {animal.breed} • {animal.age_months} months
                                     </p>
+
+                                    {/* NEW: Seller Rating Display (from vw_available_animals) */}
+                                    <div style={{ 
+                                        display: 'flex', 
+                                        alignItems: 'center', 
+                                        gap: '8px',
+                                        padding: '8px 0',
+                                        borderTop: '1px solid #f0f0f0',
+                                        borderBottom: '1px solid #f0f0f0',
+                                        marginBottom: '10px'
+                                    }}>
+                                        <span style={{ fontSize: '12px', color: '#666', fontWeight: '600' }}>
+                                            Seller: {animal.seller_name}
+                                        </span>
+                                        {animal.seller_review_count > 0 ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                {renderStars(animal.seller_avg_rating)}
+                                                <span style={{ fontSize: '12px', color: '#999' }}>
+                                                    ({animal.seller_review_count})
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <span style={{ fontSize: '11px', color: '#999', fontStyle: 'italic' }}>
+                                                New seller
+                                            </span>
+                                        )}
+                                    </div>
                                     
                                     <p style={{ margin: '10px 0', flex: 1, fontSize: '0.95em', color: '#333' }}>
                                         {animal.description && animal.description.length > 80 ? animal.description.substring(0, 80) + "..." : animal.description || "No description available"}
                                     </p>
                                     
-                                    <div style={{ marginTop: '15px', display: 'flex', gap: '10px' }}>
+                                    <div style={{ marginTop: '15px', display: 'flex', gap: '10px' }} onClick={(e) => e.stopPropagation()}>
                                         {user && user.user_type === 'buyer' ? (
                                             <>
                                                 <button 
@@ -350,7 +396,7 @@ function Marketplace() {
                 </div>
             )}
 
-            {/* Enhanced Warning Modal */}
+            {/* Warning Modal */}
             {showWarningModal && (
                 <div style={{
                     position: 'fixed',
@@ -372,7 +418,6 @@ function Marketplace() {
                         boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
                         animation: 'slideIn 0.3s ease-out'
                     }}>
-                        {/* Header */}
                         <div style={{ 
                             display: 'flex', 
                             alignItems: 'center', 
@@ -387,7 +432,6 @@ function Marketplace() {
                             </h3>
                         </div>
 
-                        {/* Content */}
                         <div style={{ marginBottom: '25px' }}>
                             <div style={{ 
                                 background: '#fff3cd', 
@@ -405,7 +449,7 @@ function Marketplace() {
                             </div>
 
                             <p style={{ color: '#666', marginBottom: '15px', lineHeight: '1.7', fontSize: '15px' }}>
-                                You can only purchase animals from **one seller per order**. 
+                                You can only purchase animals from one seller per order. 
                                 To add this item, you need to either:
                             </p>
 
@@ -420,7 +464,6 @@ function Marketplace() {
                             </ul>
                         </div>
 
-                        {/* Action Buttons */}
                         <div style={{ display: 'flex', gap: '12px' }}>
                             <button
                                 onClick={() => {
@@ -436,11 +479,8 @@ function Marketplace() {
                                     borderRadius: '8px',
                                     cursor: 'pointer',
                                     fontWeight: '600',
-                                    fontSize: '15px',
-                                    transition: 'all 0.2s'
+                                    fontSize: '15px'
                                 }}
-                                onMouseOver={(e) => e.currentTarget.style.background = '#e9ecef'}
-                                onMouseOut={(e) => e.currentTarget.style.background = '#f8f9fa'}
                             >
                                 Cancel
                             </button>
@@ -456,11 +496,8 @@ function Marketplace() {
                                     borderRadius: '8px',
                                     cursor: 'pointer',
                                     fontWeight: '600',
-                                    fontSize: '15px',
-                                    transition: 'all 0.2s'
+                                    fontSize: '15px'
                                 }}
-                                onMouseOver={(e) => e.currentTarget.style.background = '#004494'}
-                                onMouseOut={(e) => e.currentTarget.style.background = '#0056b3'}
                             >
                                 View Cart
                             </button>
@@ -476,11 +513,8 @@ function Marketplace() {
                                     borderRadius: '8px',
                                     cursor: 'pointer',
                                     fontWeight: '600',
-                                    fontSize: '15px',
-                                    transition: 'all 0.2s'
+                                    fontSize: '15px'
                                 }}
-                                onMouseOver={(e) => e.currentTarget.style.background = '#c82333'}
-                                onMouseOut={(e) => e.currentTarget.style.background = '#dc3545'}
                             >
                                 Clear & Add This
                             </button>

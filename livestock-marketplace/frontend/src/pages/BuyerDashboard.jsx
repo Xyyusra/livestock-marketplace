@@ -30,6 +30,7 @@ function BuyerDashboard() {
       try {
         const buyerId = user.buyer_id || user.user_id;
         const response = await api.get(`/buyer/dashboard?buyer_id=${buyerId}`);
+        // Data now comes from vw_buyer_order_summary and vw_available_animals views
         setBuyerData(response.data);
         setLoading(false);
       } catch (error) {
@@ -48,15 +49,12 @@ function BuyerDashboard() {
 
   const handleLogout = () => { navigate('/login'); };
 
-  // --- NEW: Handle "Mark Received" ---
   const handleOrderReceived = async (orderId) => {
     if(!window.confirm("Confirm that you have received this animal? This will complete the order.")) return;
     
     try {
-      // Reuse the same endpoint sellers use to update status
       await api.put(`/order/status/${orderId}`, { status: 'delivered' });
       
-      // Update local state immediately so button changes to "Review"
       setBuyerData(prev => ({
         ...prev,
         orders: prev.orders.map(order => 
@@ -79,7 +77,6 @@ function BuyerDashboard() {
     return styles[status] || styles.pending;
   };
 
-  // --- HELPER: Render Action Buttons (Used in both lists) ---
   const renderOrderActions = (order) => {
     if (order.order_status === 'shipped') {
         return (
@@ -101,33 +98,43 @@ function BuyerDashboard() {
             </button>
         );
     }
-    // --- Inside BuyerDashboard.jsx, specifically within the renderOrderActions function ---
-if (order.order_status === 'delivered') {
-    // Ensure the path and state object are correctly structured for the new route
-    return (
-        <button 
-            // FIX: Navigate to the correct route with the necessary order data
-            onClick={() => navigate(`/review/${order.order_id}`, { state: { user, order } })}
-            style={{ 
-                padding: '8px 20px', 
-                background: 'white', 
-                color: '#666', 
-                border: '1px solid #ddd', 
-                borderRadius: '6px', 
-                cursor: 'pointer', 
-                fontSize: '14px' 
-            }}
-        >
-            Review
-        </button>
-    );
-}
 
-    // Default text for other statuses
+    if (order.order_status === 'delivered') {
+        return (
+            <button 
+                onClick={() => navigate(`/review/${order.order_id}`, { state: { user, order } })}
+                style={{ 
+                    padding: '8px 20px', 
+                    background: 'white', 
+                    color: '#666', 
+                    border: '1px solid #ddd', 
+                    borderRadius: '6px', 
+                    cursor: 'pointer', 
+                    fontSize: '14px' 
+                }}
+            >
+                Review
+            </button>
+        );
+    }
+
     return (
         <span style={{ color: '#999', fontSize: '14px', fontStyle: 'italic' }}>
             {order.order_status === 'confirmed' ? 'Waiting for shipment...' : 'Processing...'}
         </span>
+    );
+  };
+
+  // Helper to render star rating
+  const renderStars = (rating) => {
+    const fullStars = Math.floor(rating);
+    const hasHalfStar = rating % 1 >= 0.5;
+    return (
+      <span style={{ color: '#ffc107', fontSize: '14px' }}>
+        {'★'.repeat(fullStars)}
+        {hasHalfStar && '⯨'}
+        {'☆'.repeat(5 - fullStars - (hasHalfStar ? 1 : 0))}
+      </span>
     );
   };
 
@@ -219,10 +226,13 @@ if (order.order_status === 'delivered') {
         </div>
       </div>
 
-      {/* Recent Orders Section */}
+      {/* Recent Orders Section - Data from vw_buyer_order_summary */}
       <div style={{ background: 'white', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', marginBottom: '30px' }}>
         <div style={{ padding: '25px 30px', borderBottom: '1px solid #e9ecef', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#2c3e50' }}>Recent Orders</h3>
+          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#2c3e50' }}>
+            Recent Orders
+          
+          </h3>
           <button
             onClick={() => setShowAllOrdersModal(true)}
             style={{ background: 'none', border: 'none', color: '#28a745', fontSize: '14px', fontWeight: '500', cursor: 'pointer' }}
@@ -242,10 +252,16 @@ if (order.order_status === 'delivered') {
                   <div key={order.order_id} style={{ borderBottom: '1px solid #f0f0f0', padding: '20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ marginBottom: '8px' }}>
-                        <strong style={{ fontSize: '16px', color: '#2c3e50' }}>{order.animal_type}</strong>
-                        <span style={{ color: '#999', marginLeft: '10px', fontSize: '14px' }}>{order.breed}</span>
+                        <strong style={{ fontSize: '16px', color: '#2c3e50' }}>
+                          {order.items || `${order.animal_type} (${order.breed})`}
+                        </strong>
                       </div>
                       <div style={{ fontSize: '14px', color: '#666' }}>Order #{order.order_id} • Seller: {order.seller_name}</div>
+                      {order.payment_method && (
+                        <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
+                          Payment: {order.payment_method} ({order.payment_status})
+                        </div>
+                      )}
                     </div>
                     
                     <div style={{ fontSize: '18px', fontWeight: '600', color: '#2c3e50', marginRight: '30px' }}>
@@ -267,10 +283,12 @@ if (order.order_status === 'delivered') {
         </div>
       </div>
 
-      {/* Recommendations Section */}
+      {/* Recommendations Section - Data from vw_available_animals with seller ratings */}
       <div style={{ background: 'white', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
         <div style={{ padding: '25px 30px', borderBottom: '1px solid #e9ecef', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#2c3e50' }}>Recommended For You</h3>
+          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#2c3e50' }}>
+            Recommended For You
+          </h3>
         </div>
         
         <div style={{ padding: '30px' }}>
@@ -281,7 +299,14 @@ if (order.order_status === 'delivered') {
               {buyerData.recommendations.map(animal => (
                 <div 
                   key={animal.animal_id} 
-                  style={{ background: '#fafafa', border: '1px solid #e9ecef', borderRadius: '8px', overflow: 'hidden', cursor: 'pointer', transition: 'box-shadow 0.2s' }}
+                  style={{ 
+                    background: '#fafafa', 
+                    border: '1px solid #e9ecef', 
+                    borderRadius: '8px', 
+                    overflow: 'hidden', 
+                    cursor: 'pointer', 
+                    transition: 'box-shadow 0.2s' 
+                  }}
                   onClick={() => navigate(`/animal/${animal.animal_id}`, { state: { user } })}
                   onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)'}
                   onMouseLeave={(e) => e.currentTarget.style.boxShadow = 'none'}
@@ -295,7 +320,26 @@ if (order.order_status === 'delivered') {
                   </div>
                   <div style={{ padding: '20px' }}>
                     <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: '600', color: '#2c3e50' }}>{animal.animal_type}</h4>
-                    <p style={{ color: '#666', fontSize: '14px', margin: '0 0 12px 0' }}>Age: {animal.age_months}m • {animal.weight_kg}kg</p>
+                    <p style={{ color: '#666', fontSize: '14px', margin: '0 0 8px 0' }}>Age: {animal.age_months}m • {animal.weight_kg}kg</p>
+                    
+                    {/* NEW: Display seller rating from view */}
+                    {animal.seller_avg_rating > 0 && (
+                      <div style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '6px',
+                        marginBottom: '12px',
+                        padding: '6px 0',
+                        borderTop: '1px solid #f0f0f0'
+                      }}>
+                        <span style={{ fontSize: '11px', color: '#666' }}>Seller:</span>
+                        {renderStars(animal.seller_avg_rating)}
+                        <span style={{ fontSize: '11px', color: '#999' }}>
+                          ({animal.seller_review_count})
+                        </span>
+                      </div>
+                    )}
+                    
                     <p style={{ color: '#28a745', fontWeight: '700', fontSize: '18px', margin: 0 }}>Rs {animal.price.toLocaleString()}</p>
                   </div>
                 </div>
@@ -325,8 +369,9 @@ if (order.order_status === 'delivered') {
                       <div key={order.order_id} style={{ borderBottom: '1px solid #f0f0f0', padding: '20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ marginBottom: '8px' }}>
-                            <strong style={{ fontSize: '16px', color: '#2c3e50' }}>{order.animal_type}</strong>
-                            <span style={{ color: '#999', marginLeft: '10px', fontSize: '14px' }}>{order.breed}</span>
+                            <strong style={{ fontSize: '16px', color: '#2c3e50' }}>
+                              {order.items || `${order.animal_type} (${order.breed})`}
+                            </strong>
                           </div>
                           <div style={{ fontSize: '14px', color: '#666' }}>Order #{order.order_id} • Seller: {order.seller_name}</div>
                           <div style={{ fontSize: '13px', color: '#999', marginTop: '4px' }}>{new Date(order.order_date).toLocaleDateString()}</div>
