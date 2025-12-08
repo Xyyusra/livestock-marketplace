@@ -3,6 +3,8 @@
 from ..db.sqlite_utils import get_db_connection
 from typing import Optional, Dict, List
 
+# backend/app/models/buyer.py (Inside get_buyer_orders)
+
 def get_buyer_orders(buyer_id: int) -> List[Dict]:
     """Fetches all orders placed by a specific buyer with animal and seller details."""
     conn = get_db_connection()
@@ -19,7 +21,8 @@ def get_buyer_orders(buyer_id: int) -> List[Dict]:
                 a.category,
                 a.animal_id,
                 s.full_name as seller_name,
-                s.phone_number as seller_phone
+                s.phone_number as seller_phone,
+                s.seller_id AS seller_id  -- <--- FIX: ADDED seller_id
             FROM ORDERS o
             JOIN ORDER_ITEMS oi ON o.order_id = oi.order_id
             JOIN ANIMAL a ON oi.animal_id = a.animal_id
@@ -32,7 +35,7 @@ def get_buyer_orders(buyer_id: int) -> List[Dict]:
         return [dict(row) for row in orders]
     finally:
         conn.close()
-
+        
 def get_buyer_stats(buyer_id: int) -> Dict:
     """Calculates statistics for a buyer's account."""
     conn = get_db_connection()
@@ -312,5 +315,40 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
         conn.rollback()
         print(f"Checkout error: {e}")
         return {"success": False, "error": str(e)}
+    finally:
+        conn.close()
+
+
+def submit_review(buyer_id: int, seller_id: int, order_id: int, rating: int, comment: str) -> bool:
+    """Inserts a new review into the REVIEW table."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # 1. Verification: Check if the order is 'delivered' and belongs to the buyer
+        cursor.execute("""
+            SELECT order_status, seller_id FROM ORDERS 
+            WHERE order_id = ? AND buyer_id = ?
+        """, (order_id, buyer_id))
+        order_info = cursor.fetchone()
+        
+        if not order_info or order_info['order_status'] != 'delivered' or order_info['seller_id'] != seller_id:
+            # Check for order existence, delivered status, and correct seller link
+            print("Review failed: Order not delivered, or buyer/seller mismatch.")
+            return False 
+
+        # 2. Insert Review
+        cursor.execute("""
+            INSERT INTO REVIEW (buyer_id, seller_id, order_id, rating, comment)
+            VALUES (?, ?, ?, ?, ?)
+        """, (buyer_id, seller_id, order_id, rating, comment))
+        
+        conn.commit()
+        return cursor.lastrowid is not None
+        
+    except Exception as e:
+        print(f"Error submitting review: {e}")
+        conn.rollback()
+        return False
     finally:
         conn.close()

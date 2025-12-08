@@ -79,6 +79,7 @@ def get_seller_listings(seller_id: int):
         cursor.execute("""
             SELECT * FROM ANIMAL 
             WHERE seller_id = ? 
+            AND is_available = 1
             ORDER BY is_available DESC
         """, (seller_id,))
         animals = cursor.fetchall()

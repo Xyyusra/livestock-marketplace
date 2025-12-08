@@ -1,6 +1,6 @@
 // frontend/src/pages/Cart.jsx
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react'; // <-- FIX 1: ADDED useCallback
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 
@@ -15,15 +15,12 @@ function Cart() {
   const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
-  useEffect(() => {
-    if (!user || user.user_type !== 'buyer') {
-      navigate('/login', { replace: true });
-      return;
-    }
-    fetchCart();
-  }, [user, navigate]);
+  // =======================================================
+  // 1. DATA FETCHING AND MUTATION FUNCTIONS (STABILIZED)
+  // These are defined first using useCallback.
+  // =======================================================
 
-  const fetchCart = async () => {
+  const fetchCart = useCallback(async () => {
     setLoading(true);
     try {
       const buyerId = user.buyer_id || user.user_id;
@@ -34,11 +31,12 @@ function Cart() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]); // Only depends on the stable user object
 
-  const handleRemove = async (animalId) => {
+  const handleRemove = useCallback(async (animalId) => {
     try {
       const buyerId = user.buyer_id || user.user_id;
+      // FIX: Removed unused 'response' variable assignment
       await api.delete('/buyer/cart/remove', {
         data: { buyer_id: buyerId, animal_id: animalId }
       });
@@ -47,9 +45,9 @@ function Cart() {
       console.error("Failed to remove item", error);
       alert("Failed to remove item from cart");
     }
-  };
+  }, [user, fetchCart]); // Depends on user and fetchCart
 
-  const handleClearCart = async () => {
+  const handleClearCart = useCallback(async () => {
     try {
       const buyerId = user.buyer_id || user.user_id;
       await api.delete(`/buyer/cart/clear?buyer_id=${buyerId}`);
@@ -60,9 +58,9 @@ function Cart() {
       console.error("Failed to clear cart", error);
       alert("❌ Failed to clear cart");
     }
-  };
+  }, [user, fetchCart]); // Depends on user and fetchCart
 
-  const handleCheckout = async () => {
+  const handleCheckout = useCallback(async () => {
     if (!deliveryAddress.trim()) {
       alert("Please enter delivery address");
       return;
@@ -75,7 +73,8 @@ function Cart() {
 
     try {
       const buyerId = user.buyer_id || user.user_id;
-      const response = await api.post('/checkout/cart', {
+      // FIX: Removed unused 'response' variable assignment
+      await api.post('/checkout/cart', {
         buyer_id: buyerId,
         delivery_address: deliveryAddress,
         payment_method: paymentMethod
@@ -87,7 +86,25 @@ function Cart() {
       console.error("Checkout failed", error);
       alert(error.response?.data?.detail || "❌ Checkout failed");
     }
-  };
+  }, [deliveryAddress, cartItems.length, paymentMethod, user, navigate]); // Dependencies for checkout
+
+  // =======================================================
+  // 2. EFFECT HOOK (Calls stabilized functions)
+  // This is the call site that caused the 'used before defined' error.
+  // =======================================================
+
+  useEffect(() => {
+    if (!user || user.user_type !== 'buyer') {
+      navigate('/login', { replace: true });
+      return;
+    }
+    // FIX: fetchCart is now called after it is defined
+    fetchCart();
+  }, [user, navigate, fetchCart]); // FIX: fetchCart is a stable dependency
+
+  // =======================================================
+  // 3. RENDER CALCULATIONS AND UI
+  // =======================================================
 
   const totalAmount = cartItems.reduce((sum, item) => sum + item.price, 0);
   const sellerName = cartItems.length > 0 ? cartItems[0].seller_name : '';
@@ -162,14 +179,7 @@ function Cart() {
           {/* Cart Items */}
           <div style={{ background: 'white', borderRadius: '8px', padding: '20px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
             {/* Seller Info Header */}
-            <div style={{ 
-              marginBottom: '20px', 
-              paddingBottom: '15px', 
-              borderBottom: '2px solid #f0f0f0',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
+            <div style={{ marginBottom: '20px', paddingBottom: '15px', borderBottom: '2px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h3 style={{ margin: '0 0 5px 0', color: '#2c3e50' }}>
                   Seller: {sellerName}
@@ -180,31 +190,14 @@ function Cart() {
               </div>
               <button
                 onClick={() => setShowClearConfirm(true)}
-                style={{
-                  padding: '8px 16px',
-                  background: '#fff',
-                  color: '#dc3545',
-                  border: '1px solid #dc3545',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: '500',
-                  fontSize: '14px'
-                }}
+                style={{ padding: '8px 16px', background: '#fff', color: '#dc3545', border: '1px solid #dc3545', borderRadius: '6px', cursor: 'pointer', fontWeight: '500', fontSize: '14px' }}
               >
                 🗑️ Clear Cart
               </button>
             </div>
 
             {/* Info Banner */}
-            <div style={{
-              background: '#e7f3ff',
-              border: '1px solid #b3d9ff',
-              borderRadius: '6px',
-              padding: '12px 15px',
-              marginBottom: '20px',
-              fontSize: '14px',
-              color: '#0056b3'
-            }}>
+            <div style={{ background: '#e7f3ff', border: '1px solid #b3d9ff', borderRadius: '6px', padding: '12px 15px', marginBottom: '20px', fontSize: '14px', color: '#0056b3' }}>
               ℹ️ All items in your cart are from the same seller. You can add more items from <strong>{sellerName}</strong> or clear your cart to order from a different seller.
             </div>
 
@@ -212,26 +205,11 @@ function Cart() {
             {cartItems.map(item => (
               <div 
                 key={item.cart_id}
-                style={{
-                  display: 'flex',
-                  gap: '15px',
-                  padding: '15px',
-                  marginBottom: '15px',
-                  border: '1px solid #e9ecef',
-                  borderRadius: '8px',
-                  transition: 'box-shadow 0.2s'
-                }}
+                style={{ display: 'flex', gap: '15px', padding: '15px', marginBottom: '15px', border: '1px solid #e9ecef', borderRadius: '8px', transition: 'box-shadow 0.2s' }}
                 onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)'}
                 onMouseLeave={(e) => e.currentTarget.style.boxShadow = 'none'}
               >
-                <div style={{ 
-                  width: '120px', 
-                  height: '120px', 
-                  background: '#ecf0f1',
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  flexShrink: 0
-                }}>
+                <div style={{ width: '120px', height: '120px', background: '#ecf0f1', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
                   {item.image_url ? (
                     <img 
                       src={`http://127.0.0.1:5000${item.image_url}`} 
@@ -253,12 +231,7 @@ function Cart() {
                     {item.breed} • {item.age_months} months • {item.weight_kg} kg
                   </p>
                   <p style={{ color: '#666', fontSize: '14px', margin: 0 }}>
-                    Category: <span style={{ 
-                      background: '#f8f9fa', 
-                      padding: '2px 8px', 
-                      borderRadius: '12px',
-                      textTransform: 'capitalize'
-                    }}>
+                    Category: <span style={{ background: '#f8f9fa', padding: '2px 8px', borderRadius: '12px', textTransform: 'capitalize' }}>
                       {item.category}
                     </span>
                   </p>
@@ -270,16 +243,7 @@ function Cart() {
                   </p>
                   <button
                     onClick={() => handleRemove(item.animal_id)}
-                    style={{
-                      padding: '6px 12px',
-                      background: '#dc3545',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: '500'
-                    }}
+                    style={{ padding: '6px 12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', fontWeight: '500' }}
                   >
                     Remove
                   </button>
@@ -311,16 +275,7 @@ function Cart() {
                 value={deliveryAddress}
                 onChange={(e) => setDeliveryAddress(e.target.value)}
                 placeholder="Enter complete delivery address"
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  border: '1px solid #ddd',
-                  borderRadius: '4px',
-                  fontSize: '14px',
-                  minHeight: '80px',
-                  resize: 'vertical',
-                  fontFamily: 'inherit'
-                }}
+                style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '14px', minHeight: '80px', resize: 'vertical', fontFamily: 'inherit' }}
                 required
               />
             </div>
@@ -332,14 +287,7 @@ function Cart() {
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  border: '1px solid #ddd',
-                  borderRadius: '4px',
-                  fontSize: '14px',
-                  fontFamily: 'inherit'
-                }}
+                style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '14px', fontFamily: 'inherit' }}
               >
                 <option value="cash_on_delivery">💵 Cash on Delivery</option>
                 <option value="online_payment">💳 Online Payment</option>
@@ -348,18 +296,7 @@ function Cart() {
 
             <button
               onClick={handleCheckout}
-              style={{
-                width: '100%',
-                padding: '14px',
-                background: '#28a745',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                transition: 'background 0.2s'
-              }}
+              style={{ width: '100%', padding: '14px', background: '#28a745', color: 'white', border: 'none', borderRadius: '6px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', transition: 'background 0.2s' }}
               onMouseOver={(e) => e.currentTarget.style.background = '#218838'}
               onMouseOut={(e) => e.currentTarget.style.background = '#28a745'}
             >
@@ -371,25 +308,8 @@ function Cart() {
 
       {/* Clear Cart Confirmation Modal */}
       {showClearConfirm && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.6)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000
-        }}>
-          <div style={{
-            background: 'white',
-            borderRadius: '12px',
-            padding: '30px',
-            maxWidth: '450px',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
-          }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: 'white', borderRadius: '12px', padding: '30px', maxWidth: '450px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
             <h3 style={{ margin: '0 0 15px 0', color: '#dc3545', fontSize: '20px' }}>
               🗑️ Clear Cart?
             </h3>
@@ -400,28 +320,13 @@ function Cart() {
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setShowClearConfirm(false)}
-                style={{
-                  padding: '10px 20px',
-                  background: '#f8f9fa',
-                  border: '1px solid #ddd',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: '500'
-                }}
+                style={{ padding: '10px 20px', background: '#f8f9fa', border: '1px solid #ddd', borderRadius: '6px', cursor: 'pointer', fontWeight: '500' }}
               >
                 Cancel
               </button>
               <button
                 onClick={handleClearCart}
-                style={{
-                  padding: '10px 20px',
-                  background: '#dc3545',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: '500'
-                }}
+                style={{ padding: '10px 20px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '500' }}
               >
                 Yes, Clear Cart
               </button>

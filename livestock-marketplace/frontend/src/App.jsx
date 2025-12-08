@@ -9,8 +9,9 @@ import EditListing from './pages/EditListing';
 import Marketplace from './pages/Marketplace';
 import Checkout from './pages/Checkout';
 import Cart from './pages/Cart';
+import ReviewPage from './pages/ReviewPage.jsx';
+import ProductPage from './pages/ProductPage';
 import './styles/main.css';
-
 function App() {
   return (   
     <Router>
@@ -26,6 +27,8 @@ function App() {
           <Route path="/market" element={<Marketplace />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/cart" element={<Cart />} />
+          <Route path="/review/:orderId" element={<ReviewPage />} />
+          <Route path="/animal/:id" element={<ProductPage />} />
         </Routes>
       </div>
     </Router>

@@ -99,7 +99,7 @@ function EditListing() {
                     className="form-control" 
                     value={formData.is_available} 
                     onChange={handleChange}
-                    style={{ fontWeight: 'bold', color: formData.is_available == 1 ? 'var(--primary-color)' : 'var(--danger-color)' }}
+                    style={{ fontWeight: 'bold', color: formData.is_available === 1 ? 'var(--primary-color)' : 'var(--danger-color)' }}
                 >
                     <option value="1">✅ Available</option>
                     <option value="0">❌ Sold / Hidden</option>
