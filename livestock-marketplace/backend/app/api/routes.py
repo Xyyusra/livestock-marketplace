@@ -20,7 +20,8 @@ from ..models.seller import (
     update_order_status,
     get_seller_reviews,
     get_seller_rating_metrics,
-    get_seller_revenue_history
+    get_seller_revenue_history,
+    get_seller_active_listings
 )
 from ..models.transactions import create_order_transaction
 from ..models.buyer import (
@@ -32,7 +33,7 @@ from ..models.buyer import (
     remove_from_cart,
     clear_cart,
     checkout_cart,
-    submit_review              
+    submit_review          
 )
 
 router = Blueprint('api_bp', __name__)
@@ -103,7 +104,7 @@ def seller_dashboard_data():
     
     try:
         seller_id = int(seller_id)
-        listings = get_seller_listings(seller_id)
+        listings = listings = get_seller_active_listings(seller_id)
         stats = get_seller_stats(seller_id)  # Uses vw_seller_stats view
         revenue_history = get_seller_revenue_history(seller_id)
         

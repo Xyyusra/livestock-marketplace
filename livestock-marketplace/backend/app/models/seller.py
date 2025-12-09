@@ -224,7 +224,7 @@ def get_seller_revenue_history(seller_id: int, months: int = 6) -> List[Dict]:
         return [dict(row) for row in history]
     finally:
         conn.close()
-
+        
 def get_seller_delivery_overview(seller_id: int) -> Dict:
     """
     NEW: Get delivery statistics for seller dashboard.
@@ -235,15 +235,15 @@ def get_seller_delivery_overview(seller_id: int) -> Dict:
         cursor = conn.cursor()
         cursor.execute("""
             SELECT 
-                COUNT(CASE WHEN d.delivery_status = 'pending' THEN 1 END) as pending_deliveries,
-                COUNT(CASE WHEN d.delivery_status = 'in_transit' THEN 1 END) as in_transit,
-                COUNT(CASE WHEN d.delivery_status = 'delivered' THEN 1 END) as delivered,
-                COUNT(CASE WHEN d.delivery_status = 'failed' THEN 1 END) as failed
+                COUNT(CASE WHEN d.delivery_status = 'pending' THEN 1 END) AS pending_deliveries,
+                COUNT(CASE WHEN d.delivery_status = 'in_transit' THEN 1 END) AS in_transit,
+                COUNT(CASE WHEN d.delivery_status = 'delivered' THEN 1 END) AS delivered,
+                COUNT(CASE WHEN d.delivery_status = 'failed' THEN 1 END) AS failed
             FROM DELIVERY d
             JOIN ORDERS o ON d.order_id = o.order_id
             WHERE o.seller_id = ?
         """, (seller_id,))
-        
+
         stats = cursor.fetchone()
         return dict(stats) if stats else {
             "pending_deliveries": 0,
@@ -251,5 +251,32 @@ def get_seller_delivery_overview(seller_id: int) -> Dict:
             "delivered": 0,
             "failed": 0
         }
+    finally:
+        conn.close()
+
+
+# backend/app/models/seller.py
+def get_seller_active_listings(seller_id: int) -> List[Dict]:
+    """Fetches all ACTIVE listings for the seller."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                animal_id,
+                animal_type,
+                breed,
+                age_months,
+                weight_kg,
+                price,
+                image_url,
+                description
+            FROM ANIMAL
+            WHERE seller_id = ? AND is_available = 1
+            ORDER BY animal_id DESC
+        """, (seller_id,))
+
+        listings = cursor.fetchall()
+        return [dict(row) for row in listings]
     finally:
         conn.close()

@@ -29,51 +29,62 @@ function Dashboard() {
   const [activeTab, setActiveTab] = useState('overview');
 
   // DATA FETCHING with better error handling
+  // DATA FETCHING (Corrected to calculate stats on Frontend)
   const fetchSellerData = useCallback(async () => {
     try {
       setError(null);
       const idToUse = user?.seller_id || user?.user_id;
       
-      if (!idToUse) {
-        throw new Error('No seller ID found');
-      }
+      if (!idToUse) throw new Error('No seller ID found');
 
-      console.log('Fetching seller data for ID:', idToUse);
-      
-      // Fetch dashboard data
+      // 1. Fetch Listings & Basic Dashboard Data
       const dashboardRes = await api.get(`/seller/dashboard?seller_id=${idToUse}`);
-      console.log('Dashboard response:', dashboardRes.data);
+      const listings = dashboardRes.data.listings || [];
       
-      // Ensure stats has default values
-      const dashboardData = {
-        listings: dashboardRes.data.listings || [],
+      // 2. Fetch Orders
+      const ordersRes = await api.get(`/seller/orders?seller_id=${idToUse}`);
+      const fetchedOrders = Array.isArray(ordersRes.data) ? ordersRes.data : [];
+      setOrders(fetchedOrders);
+
+      // 3. Fetch Reviews
+      const reviewsRes = await api.get(`/sellers/${idToUse}/reviews`);
+      const fetchedReviews = Array.isArray(reviewsRes.data) ? reviewsRes.data : [];
+      setReviews(fetchedReviews);
+
+      // --- 4. CALCULATE STATS MANUALLY (The Fix) ---
+      
+      // Count items in the arrays
+      const activeListingsCount = listings.length;
+      const totalOrdersCount = fetchedOrders.length;
+      const pendingOrdersCount = fetchedOrders.filter(o => o.order_status === 'pending').length;
+      
+      // Sum revenue from valid orders only
+      const calculatedRevenue = fetchedOrders
+        .filter(o => ['confirmed', 'shipped', 'delivered'].includes(o.order_status))
+        .reduce((sum, o) => sum + (o.total_amount || 0), 0);
+
+      // Calculate Average Rating
+      const totalRating = fetchedReviews.reduce((sum, r) => sum + (r.rating || 0), 0);
+      const avgRating = fetchedReviews.length > 0 ? (totalRating / fetchedReviews.length) : 0;
+
+      // Update State with Calculated Values
+      setSellerData({
+        listings: listings,
         stats: {
-          total_orders: dashboardRes.data.stats?.total_orders ?? 0,
-          total_revenue: dashboardRes.data.stats?.total_revenue ?? 0,
-          pending_orders: dashboardRes.data.stats?.pending_orders ?? 0,
-          active_listings: dashboardRes.data.stats?.active_listings ?? 0,
-          average_rating: dashboardRes.data.stats?.average_rating ?? 0,
-          total_reviews: dashboardRes.data.stats?.total_reviews ?? 0
+          total_orders: totalOrdersCount,
+          total_revenue: calculatedRevenue,
+          pending_orders: pendingOrdersCount,
+          active_listings: activeListingsCount,
+          average_rating: avgRating,
+          total_reviews: fetchedReviews.length
         },
         revenue_history: dashboardRes.data.revenue_history || []
-      };
-      
-      setSellerData(dashboardData);
-
-      // Fetch orders
-      const ordersRes = await api.get(`/seller/orders?seller_id=${idToUse}`);
-      console.log('Orders response:', ordersRes.data);
-      setOrders(Array.isArray(ordersRes.data) ? ordersRes.data : []);
-
-      // Fetch reviews
-      const reviewsRes = await api.get(`/sellers/${idToUse}/reviews`);
-      console.log('Reviews response:', reviewsRes.data);
-      setReviews(Array.isArray(reviewsRes.data) ? reviewsRes.data : []);
+      });
       
       setLoading(false);
     } catch (error) {
       console.error("Failed to load dashboard data", error);
-      setError(error.message || "Failed to load dashboard data");
+      setError("Failed to load dashboard data");
       setLoading(false);
     }
   }, [user]);

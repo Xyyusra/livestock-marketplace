@@ -62,7 +62,7 @@ function ReviewPage() {
             
         } catch (error) {
             console.error("Review submission error:", error);
-            setMessage('Failed to submit review. Please try again.');
+            setMessage('You have already reviewed this order or an error occurred.');
             setSubmitting(false);
         }
     };
