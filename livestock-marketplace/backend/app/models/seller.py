@@ -220,3 +220,23 @@ def get_seller_revenue_history(seller_id: int, months: int = 6) -> List[Dict]:
         return [dict(row) for row in history]
     finally:
         conn.close()
+
+# backend/app/models/seller.py (add this function)
+
+def get_seller_active_listings(seller_id: int) -> List[Dict]:
+    """Fetches all ACTIVE listings for the seller."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                animal_id, animal_type, breed, age_months, weight_kg, price, image_url, description
+            FROM ANIMAL
+            WHERE seller_id = ? AND is_available = 1 -- KEY CHANGE: Filter for available items
+            ORDER BY animal_id DESC
+        """, (seller_id,))
+        
+        listings = cursor.fetchall()
+        return [dict(row) for row in listings]
+    finally:
+        conn.close()

@@ -212,10 +212,7 @@ function BuyerDashboard() {
           <h4 style={{ margin: '0 0 10px 0', color: '#666', fontSize: '14px', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Orders</h4>
           <p style={{ fontSize: '28px', fontWeight: '700', margin: 0, color: '#2c3e50' }}>{buyerData.stats.total_orders}</p>
         </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-          <h4 style={{ margin: '0 0 15px 0', color: '#666', fontSize: '14px', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Chats</h4>
-          <p style={{ fontSize: '28px', fontWeight: '700', margin: 0, color: '#2c3e50' }}>{buyerData.stats.active_chats}</p>
-        </div>
+        
         <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
           <h4 style={{ margin: '0 0 10px 0', color: '#666', fontSize: '14px', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Pending Orders</h4>
           <p style={{ fontSize: '28px', fontWeight: '700', margin: 0, color: '#2c3e50' }}>{buyerData.stats.pending_orders}</p>
@@ -283,71 +280,7 @@ function BuyerDashboard() {
         </div>
       </div>
 
-      {/* Recommendations Section - Data from vw_available_animals with seller ratings */}
-      <div style={{ background: 'white', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-        <div style={{ padding: '25px 30px', borderBottom: '1px solid #e9ecef', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#2c3e50' }}>
-            Recommended For You
-          </h3>
-        </div>
-        
-        <div style={{ padding: '30px' }}>
-          {buyerData.recommendations.length === 0 ? (
-            <p style={{ textAlign: 'center', color: '#999', margin: 0, padding: '40px' }}>No recommendations available yet.</p>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '25px' }}>
-              {buyerData.recommendations.map(animal => (
-                <div 
-                  key={animal.animal_id} 
-                  style={{ 
-                    background: '#fafafa', 
-                    border: '1px solid #e9ecef', 
-                    borderRadius: '8px', 
-                    overflow: 'hidden', 
-                    cursor: 'pointer', 
-                    transition: 'box-shadow 0.2s' 
-                  }}
-                  onClick={() => navigate(`/animal/${animal.animal_id}`, { state: { user } })}
-                  onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.boxShadow = 'none'}
-                >
-                  <div style={{ width: '100%', height: '180px', background: '#e9ecef', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {animal.image_url ? (
-                      <img src={`http://127.0.0.1:5000${animal.image_url}`} alt={animal.animal_type} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      <span style={{ fontSize: '60px' }}>🐄</span>
-                    )}
-                  </div>
-                  <div style={{ padding: '20px' }}>
-                    <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: '600', color: '#2c3e50' }}>{animal.animal_type}</h4>
-                    <p style={{ color: '#666', fontSize: '14px', margin: '0 0 8px 0' }}>Age: {animal.age_months}m • {animal.weight_kg}kg</p>
-                    
-                    {/* NEW: Display seller rating from view */}
-                    {animal.seller_avg_rating > 0 && (
-                      <div style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '6px',
-                        marginBottom: '12px',
-                        padding: '6px 0',
-                        borderTop: '1px solid #f0f0f0'
-                      }}>
-                        <span style={{ fontSize: '11px', color: '#666' }}>Seller:</span>
-                        {renderStars(animal.seller_avg_rating)}
-                        <span style={{ fontSize: '11px', color: '#999' }}>
-                          ({animal.seller_review_count})
-                        </span>
-                      </div>
-                    )}
-                    
-                    <p style={{ color: '#28a745', fontWeight: '700', fontSize: '18px', margin: 0 }}>Rs {animal.price.toLocaleString()}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+     
 
       {/* All Orders Modal */}
       {showAllOrdersModal && (

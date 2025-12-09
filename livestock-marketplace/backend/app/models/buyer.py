@@ -3,31 +3,51 @@
 from ..db.sqlite_utils import get_db_connection
 from typing import Optional, Dict, List
 
+# backend/app/models/buyer.py
+
 def get_buyer_orders(buyer_id: int) -> List[Dict]:
-    """Fetches all orders using the vw_buyer_order_summary view."""
+    """
+    Fetches all orders, explicitly joining ORDER_ITEMS and ANIMAL tables 
+    to include necessary data (seller_id, animal_type, breed) for the ReviewPage.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        # Use the view instead of complex JOIN
+        
+        # Use a CTE (Common Table Expression) to aggregate item names first,
+        # then join to get order details and the first item's details.
+        # Note: This query assumes one primary item is sufficient for review page display.
         cursor.execute("""
+            WITH OrderItemDetails AS (
+                SELECT
+                    oi.order_id,
+                    GROUP_CONCAT(a.animal_type || ' (' || a.breed || ')', ', ') AS items_list,
+                    -- Get the details of the FIRST animal for review link display:
+                    MIN(a.animal_type) AS animal_type,
+                    MIN(a.breed) AS breed,
+                    MIN(a.animal_id) AS animal_id
+                FROM ORDER_ITEMS oi
+                JOIN ANIMAL a ON oi.animal_id = a.animal_id
+                GROUP BY oi.order_id
+            )
             SELECT 
-                order_id,
-                buyer_id,
-                seller_id,
-                total_amount,
-                order_status,
-                order_date,
-                delivery_address,
-                items,
-                seller_name,
-                seller_phone,
-                payment_method,
-                payment_status
-            FROM vw_buyer_order_summary
-            WHERE buyer_id = ?
-            ORDER BY order_date DESC
+                o.order_id, o.buyer_id, o.seller_id, o.total_amount, o.order_status, 
+                o.order_date, o.delivery_address, 
+                s.full_name AS seller_name, 
+                p.payment_method, p.payment_status,
+                oid.items_list AS items,
+                oid.animal_type, -- For ReviewPage display
+                oid.breed,       -- For ReviewPage display
+                oid.animal_id    -- For ReviewPage logic
+            FROM ORDERS o
+            JOIN SELLER s ON o.seller_id = s.seller_id
+            LEFT JOIN PAYMENT p ON o.order_id = p.order_id
+            JOIN OrderItemDetails oid ON o.order_id = oid.order_id
+            WHERE o.buyer_id = ?
+            ORDER BY o.order_date DESC
             LIMIT 20
         """, (buyer_id,))
+        
         orders = cursor.fetchall()
         return [dict(row) for row in orders]
     finally:
@@ -313,25 +333,36 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
 
 def submit_review(buyer_id: int, seller_id: int, order_id: int, rating: int, comment: str) -> bool:
     """
-    Inserts a new review. The trg_prevent_duplicate_review trigger 
-    will automatically prevent duplicate reviews.
+    Inserts a new review after verifying order status and ownership. 
+    The trg_prevent_duplicate_review trigger automatically prevents duplicate reviews.
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # Verify order is delivered and belongs to buyer
+        # 1. Verify order is delivered and belongs to buyer
         cursor.execute("""
             SELECT order_status, seller_id FROM ORDERS 
             WHERE order_id = ? AND buyer_id = ?
         """, (order_id, buyer_id))
         order_info = cursor.fetchone()
         
-        if not order_info or order_info['order_status'] != 'delivered' or order_info['seller_id'] != seller_id:
-            print("Review failed: Order not delivered, or buyer/seller mismatch.")
+        if not order_info:
+            print(f"Review failed for Order {order_id}: Order not found or buyer mismatch.")
+            return False
+            
+        # Ensure seller ID fetched from DB is treated as an integer for comparison
+        fetched_seller_id = int(order_info['seller_id']) 
+        
+        if order_info['order_status'] != 'delivered':
+            print(f"Review failed for Order {order_id}: Status is not 'delivered' (Current: {order_info['order_status']}).")
+            return False
+            
+        if fetched_seller_id != seller_id:
+            print(f"Review failed for Order {order_id}: Seller ID mismatch (Expected: {seller_id}, Found: {fetched_seller_id}).")
             return False 
 
-        # Insert Review - trigger prevents duplicates
+        # 2. Insert Review - trigger prevents duplicates
         cursor.execute("""
             INSERT INTO REVIEW (buyer_id, seller_id, order_id, rating, comment)
             VALUES (?, ?, ?, ?, ?)
@@ -342,10 +373,10 @@ def submit_review(buyer_id: int, seller_id: int, order_id: int, rating: int, com
         
     except Exception as e:
         error_msg = str(e)
-        if "Review already exists" in error_msg:
-            print("Duplicate review prevented by trigger")
+        if "UNIQUE constraint failed" in error_msg or "Review already exists" in error_msg:
+            print(f"Duplicate review for Order {order_id} prevented by trigger.")
         else:
-            print(f"Error submitting review: {e}")
+            print(f"Error submitting review for Order {order_id}: {e}")
         conn.rollback()
         return False
     finally:
