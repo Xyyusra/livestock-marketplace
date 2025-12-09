@@ -250,7 +250,7 @@ function BuyerDashboard() {
                     <div style={{ flex: 1 }}>
                       <div style={{ marginBottom: '8px' }}>
                         <strong style={{ fontSize: '16px', color: '#2c3e50' }}>
-                          {order.items || `${order.animal_type} (${order.breed})`}
+                          {order.items || `${order.category} (${order.breed})`}
                         </strong>
                       </div>
                       <div style={{ fontSize: '14px', color: '#666' }}>Order #{order.order_id} • Seller: {order.seller_name}</div>

@@ -5,7 +5,7 @@ import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import api from '../services/api';
 
 const initialFormState = {
-    category: 'cow', animal_type: '', breed: '', age_months: '', weight_kg: '', 
+    category: 'cow', breed: '', gender: 'male', age_months: '', weight_kg: '', 
     price: '', description: '', health_status: 'healthy', is_available: 1
 };
 
@@ -71,7 +71,7 @@ function EditListing() {
         
         {/* Header */}
         <div className="page-header">
-            <h2 className="page-title">Edit Listing: {animalData?.animal_type}</h2>
+            <h2 className="page-title">Edit Listing: {animalData?.category}</h2>
             <button onClick={() => navigate('/dashboard', { state: { user } })} className="btn btn-outline btn-sm">
                 Cancel
             </button>
@@ -110,8 +110,8 @@ function EditListing() {
           {/* Row 2: Type & Breed */}
           <div className="form-row">
             <div className="form-col">
-                <label className="form-label">Animal Type</label>
-                <input name="animal_type" className="form-control" value={formData.animal_type} onChange={handleChange} />
+                <label className="form-label">Animal Category</label>
+                <input name="category" className="form-control" value={formData.category} onChange={handleChange} />
             </div>
             <div className="form-col">
                 <label className="form-label">Breed</label>

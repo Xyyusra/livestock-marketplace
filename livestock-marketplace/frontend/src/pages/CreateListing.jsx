@@ -9,7 +9,7 @@ function CreateListing() {
   const user = location.state?.user;
 
   const [formData, setFormData] = useState({
-    category: '', animal_type: '', breed: '', age_months: '', weight_kg: '',
+    category: '', breed: '', gender: '', age_months: '', weight_kg: '',
     price: '', description: '', health_status: ''
   });
   const [imageFile, setImageFile] = useState(null);
@@ -69,8 +69,8 @@ function CreateListing() {
               </select>
             </div>
             <div className="form-col">
-               <label className="form-label">Animal Type *</label>
-               <input name="animal_type" className="form-control" placeholder="e.g. Bull, Heifer" onChange={handleChange} required />
+               <label className="form-label">Gender *</label>
+               <input name="gender" className="form-control" placeholder="e.g. Male" onChange={handleChange} required />
             </div>
           </div>
 

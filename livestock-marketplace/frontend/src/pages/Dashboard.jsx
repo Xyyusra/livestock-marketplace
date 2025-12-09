@@ -98,7 +98,7 @@ function Dashboard() {
       ));
       
       if (newStatus === 'cancelled') {
-        alert('✅ Order cancelled. Animals automatically relisted!');
+        alert(' Order cancelled. Animals automatically relisted!');
       }
     } catch (error) {
       console.error('Status update error:', error);
@@ -400,7 +400,7 @@ function Dashboard() {
                         <tr key={order.order_id} style={{ borderBottom: '1px solid #eee' }}>
                           <td style={{ padding: '12px' }}>#{order.order_id}</td>
                           <td style={{ padding: '12px' }}>
-                            <strong>{order.animal_type}</strong> <br/>
+                            <strong>{order.category}</strong> <br/>
                             <span style={{ fontSize: '0.9em', color: '#666' }}>Breed: {order.breed}</span>
                           </td>
                           <td style={{ padding: '12px' }}>
@@ -496,7 +496,7 @@ function Dashboard() {
                         )}
                       </div>
                       <div className="listing-details">
-                        <h3 className="listing-title">{animal.breed} {animal.animal_type}</h3>
+                        <h3 className="listing-title">{animal.breed} {animal.category}</h3>
                         <p className="listing-meta">Age: {animal.age_months}m • Weight: {animal.weight_kg}kg</p>
                         <p className="listing-price">{formatCurrency(animal.price)}</p>
                       </div>

@@ -169,7 +169,7 @@ function Checkout() {
                 {animal.image_url ? (
                   <img
                     src={`http://127.0.0.1:5000${animal.image_url}`}
-                    alt={animal.animal_type}
+                    alt={animal.category}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (
@@ -180,10 +180,10 @@ function Checkout() {
               {/* Details */}
               <div style={{ flex: 1 }}>
                 <h3 style={{ margin: '0 0 5px 0', fontSize: '16px', color: '#2c3e50' }}>
-                  {animal.animal_type} - {animal.breed}
+                  {animal.category} - {animal.breed}
                 </h3>
                 <p style={{ margin: '0 0 5px 0', fontSize: '13px', color: '#6c757d' }}>
-                  Category: {animal.category}
+                  Gender: {animal.gender}
                 </p>
                 <p style={{ margin: '0 0 5px 0', fontSize: '13px', color: '#6c757d' }}>
                   Age: {animal.age_months} months

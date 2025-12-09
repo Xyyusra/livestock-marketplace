@@ -127,7 +127,7 @@ function ProductPage() {
         <div style={{ flex: '1', minWidth: '300px' }}>
             <div style={{ width: '100%', height: '400px', background: '#f8f9fa', borderRadius: '12px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #dee2e6' }}>
             {animal.image_url ? (
-                <img src={`http://127.0.0.1:5000${animal.image_url}`} alt={animal.animal_type} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={`http://127.0.0.1:5000${animal.image_url}`} alt={animal.category} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
                 <span style={{ fontSize: '80px' }}>🐄</span>
             )}
@@ -141,7 +141,7 @@ function ProductPage() {
             </span>
 
             <h1 style={{ margin: '15px 0 10px 0', fontSize: '2.5rem', color: '#2c3e50' }}>
-            {animal.breed} {animal.animal_type}
+            {animal.breed} {animal.category}
             </h1>
 
             {/* Seller Rating Box */}

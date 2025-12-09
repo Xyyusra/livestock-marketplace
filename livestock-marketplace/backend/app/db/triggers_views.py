@@ -27,6 +27,11 @@ def create_triggers_and_views():
         cursor.execute("DROP TRIGGER IF EXISTS update_animal_status_after_order")
         cursor.execute("DROP TRIGGER IF EXISTS trg_create_delivery_record")
         cursor.execute("DROP TRIGGER IF EXISTS trg_update_delivery_status")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_mark_animal_unavailable")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_update_seller_revenue")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_relist_animal_on_cancel")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_prevent_duplicate_review")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_sync_delivery_status")
         print("✓ Dropped old triggers")
         
         # ============================================================
@@ -46,13 +51,6 @@ def create_triggers_and_views():
         # ============================================================
         # TRIGGER 2: Update seller revenue
         # ============================================================
-        cursor.execute("PRAGMA table_info(SELLER)")
-        columns = [col[1] for col in cursor.fetchall()]
-        
-        if 'total_revenue' not in columns:
-            cursor.execute("ALTER TABLE SELLER ADD COLUMN total_revenue REAL DEFAULT 0")
-            print("✓ Added 'total_revenue' column to SELLER table")
-        
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_update_seller_revenue
         AFTER INSERT ON ORDERS
@@ -102,19 +100,20 @@ def create_triggers_and_views():
         
         # ============================================================
         # TRIGGER 5: Create delivery record when order placed
+        # Note: delivery_address must be provided when creating DELIVERY
         # ============================================================
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_create_delivery_record
         AFTER INSERT ON ORDERS
         BEGIN
             INSERT INTO DELIVERY (order_id, delivery_status, delivery_address)
-            VALUES (NEW.order_id, 'pending', NEW.delivery_address);
+            VALUES (NEW.order_id, 'pending', 'Address to be confirmed');
         END;
         """)
         print("✓ Trigger 'trg_create_delivery_record' created")
         
         # ============================================================
-        # TRIGGER 6: NEW - Sync delivery status with order status
+        # TRIGGER 6: Sync delivery status with order status
         # ============================================================
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_sync_delivery_status
@@ -153,8 +152,8 @@ def create_triggers_and_views():
             a.animal_id,
             a.seller_id,
             a.category,
-            a.animal_type,
             a.breed,
+            a.gender,
             a.age_months,
             a.weight_kg,
             a.price,
@@ -184,13 +183,13 @@ def create_triggers_and_views():
             o.total_amount,
             o.order_status,
             o.order_date,
-            o.delivery_address,
-            GROUP_CONCAT(a.animal_type || ' (' || a.breed || ')', ', ') AS items,
+            GROUP_CONCAT(a.category || ' (' || a.breed || ')', ', ') AS items,
             s.full_name AS seller_name,
             s.phone_number AS seller_phone,
             p.payment_method,
             p.payment_status,
             d.delivery_status,
+            d.delivery_address,
             d.tracking_info
         FROM ORDERS o
         JOIN ORDER_ITEMS oi ON o.order_id = oi.order_id
@@ -209,7 +208,7 @@ def create_triggers_and_views():
             s.seller_id,
             s.full_name,
             COUNT(DISTINCT o.order_id) AS total_orders,
-            IFNULL(SUM(o.total_amount), 0) AS total_revenue,
+            IFNULL(s.total_revenue, 0) AS total_revenue,
             COUNT(DISTINCT CASE WHEN o.order_status = 'pending' THEN o.order_id END) AS pending_orders,
             COUNT(DISTINCT a.animal_id) AS active_listings,
             IFNULL(CAST(AVG(r.rating) AS REAL), 0) AS average_rating,
@@ -222,9 +221,6 @@ def create_triggers_and_views():
         """)
         print("✓ View 'vw_seller_stats' created")
         
-        # ============================================================
-        # NEW VIEW 4: Order Delivery Details
-        # ============================================================
         cursor.execute("DROP VIEW IF EXISTS vw_order_delivery_details")
         cursor.execute("""
         CREATE VIEW vw_order_delivery_details AS
@@ -252,15 +248,18 @@ def create_triggers_and_views():
         print("✓ View 'vw_order_delivery_details' created")
         
         conn.commit()
-        print("\n All triggers and views created successfully!")
-        print("\n Summary:")
+        print("\nAll triggers and views created successfully!")
+        print("\nSummary:")
         print("   - 6 Triggers created")
         print("   - 4 Views created")
-        print("   - Delivery status now syncs automatically with order status")
+        print("   - BID table removed")
+        print("   - animal_type field removed from ANIMAL table")
+        print("   - gender field added to ANIMAL table")
+        print("   - delivery_address moved from ORDERS to DELIVERY table")
         return True
         
     except sqlite3.Error as e:
-        print(f" Error creating triggers/views: {e}")
+        print(f"Error creating triggers/views: {e}")
         conn.rollback()
         return False
     finally:

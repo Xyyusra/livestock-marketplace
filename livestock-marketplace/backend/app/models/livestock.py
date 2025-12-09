@@ -53,17 +53,17 @@ def create_seller(cnic: str, full_name: str, phone_number: str, email: str, addr
     finally:
         conn.close()
 
-def create_animal(seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url=''):
+def create_animal(seller_id, category,  breed, gender, age_months, weight_kg, price, description, health_status, image_url=''):
     """Inserts a new animal listing into the ANIMAL table."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO ANIMAL (
-                seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url
+                seller_id, category, breed, gender, age_months, weight_kg, price, description, health_status, image_url
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            seller_id, category, animal_type, breed, age_months, weight_kg, price, description, health_status, image_url
+            seller_id, category,  breed, gender, age_months, weight_kg, price, description, health_status, image_url
         ))
         conn.commit()
         return cursor.lastrowid
@@ -126,11 +126,11 @@ def update_animal_db(animal_id, seller_id, data):
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE ANIMAL 
-            SET category = ?, animal_type = ?, breed = ?, age_months = ?, 
+            SET category = ?, breed = ?,  gender = ?, age_months = ?, 
                 weight_kg = ?, price = ?, description = ?, health_status = ?, is_available = ?
             WHERE animal_id = ? AND seller_id = ?
         """, (
-            data['category'], data['animal_type'], data['breed'], data['age_months'], 
+            data['category'], data['breed'], data['gender'], data['age_months'], 
             data['weight_kg'], data['price'], data['description'], data['health_status'], 
             data['is_available'],
             animal_id, seller_id
@@ -140,14 +140,58 @@ def update_animal_db(animal_id, seller_id, data):
     finally:
         conn.close()
 
-def get_animal_by_id(animal_id: int):
-    """Fetches a single animal record by its ID."""
+def get_animal_by_id(animal_id: int) -> Optional[Dict]:
+    """
+    Fetches a single animal record by its ID WITH seller rating information.
+    This ensures the detail page shows seller ratings correctly.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM ANIMAL WHERE animal_id = ?", (animal_id,))
+        
+        # Join with SELLER and REVIEW tables to get rating info
+        cursor.execute("""
+            SELECT 
+                a.animal_id,
+                a.seller_id,
+                a.category,
+                a.breed,
+                a.gender,
+                a.age_months,
+                a.weight_kg,
+                a.price,
+                a.description,
+                a.health_status,
+                a.is_available,
+                a.upload_date,
+                a.image_url,
+                s.full_name as seller_name,
+                s.phone_number as seller_phone,
+                s.email as seller_email,
+                IFNULL(CAST(AVG(r.rating) AS REAL), 0) as seller_avg_rating,
+                COUNT(r.review_id) as seller_review_count
+            FROM ANIMAL a
+            JOIN SELLER s ON a.seller_id = s.seller_id
+            LEFT JOIN REVIEW r ON s.seller_id = r.seller_id
+            WHERE a.animal_id = ?
+            GROUP BY a.animal_id
+        """, (animal_id,))
+        
         animal = cursor.fetchone()
-        return dict(animal) if animal else None
+        
+        if animal:
+            result = dict(animal)
+            print(f"   Fetched animal {animal_id}:")
+            print(f"   Seller: {result['seller_name']}")
+            print(f"   Rating: {result['seller_avg_rating']} ({result['seller_review_count']} reviews)")
+            return result
+        else:
+            print(f"Animal {animal_id} not found")
+            return None
+            
+    except Exception as e:
+        print(f"Error fetching animal {animal_id}: {e}")
+        return None
     finally:
         conn.close()
 

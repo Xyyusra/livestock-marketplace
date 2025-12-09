@@ -93,7 +93,7 @@ function ReviewPage() {
             <h1 style={{ textAlign: 'center', color: '#2c3e50', marginBottom: '30px' }}>Rate Your Purchase</h1>
             
             <div style={{ marginBottom: '20px', padding: '15px', border: '1px solid #ddd', borderRadius: '8px' }}>
-                <h3 style={{ margin: '0 0 5px 0', fontSize: '18px' }}>{initialOrder.animal_type} - {initialOrder.breed}</h3>
+                <h3 style={{ margin: '0 0 5px 0', fontSize: '18px' }}>{initialOrder.category} - {initialOrder.breed}</h3>
                 <p style={{ margin: 0, color: '#6c757d' }}>Seller: {initialOrder.seller_name}</p>
                 <p style={{ margin: '5px 0 0 0', fontWeight: 'bold' }}>Order #{initialOrder.order_id}</p>
             </div>

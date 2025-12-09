@@ -64,12 +64,12 @@ function Marketplace() {
                 seller_id: pendingAnimal.seller_id
             });
 
-            alert("✅ Cart cleared and item added!");
+            alert("Cart cleared and item added!");
             fetchCartCount();
             setShowWarningModal(false);
             setPendingAnimal(null);
         } catch (error) {
-            alert("❌ Failed to update cart");
+            alert("Failed to update cart");
         }
     }, [user, pendingAnimal, fetchCartCount]);
 
@@ -299,7 +299,7 @@ function Marketplace() {
                                 {/* Image */}
                                 <div style={{ height: '200px', background: '#ecf0f1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                                     {animal.image_url ? (
-                                        <img src={`http://127.0.0.1:5000${animal.image_url}`} alt={animal.animal_type} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        <img src={`http://127.0.0.1:5000${animal.image_url}`} alt={animal.category} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                     ) : (
                                         <span style={{ fontSize: '50px' }}>🐄</span>
                                     )}
@@ -308,7 +308,7 @@ function Marketplace() {
                                 {/* Content */}
                                 <div style={{ padding: '15px', flex: 1, display: 'flex', flexDirection: 'column' }}>
                                     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start'}}>
-                                        <h3 style={{ margin: '0 0 5px 0', fontSize: '1.2em', color: '#2c3e50' }}>{animal.animal_type}</h3>
+                                        <h3 style={{ margin: '0 0 5px 0', fontSize: '1.2em', color: '#2c3e50' }}>{animal.category}</h3>
                                         <span style={{ fontSize: '1.1em', fontWeight: 'bold', color: '#27ae60' }}>Rs. {animal.price}</span>
                                     </div>
                                     

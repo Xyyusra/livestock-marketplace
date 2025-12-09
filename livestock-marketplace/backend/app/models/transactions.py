@@ -6,11 +6,10 @@ def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, deliv
     """
     Executes the full purchase transaction with Atomicity (ACID).
     
-    NOTE: The trigger 'trg_mark_animal_unavailable' automatically marks 
-    the animal as unavailable when ORDER_ITEMS is inserted.
-    
-    NOTE: The trigger 'trg_update_seller_revenue' automatically updates
-    seller's total_revenue when ORDERS is inserted.
+    TRIGGER BEHAVIOR:
+    1. trg_mark_animal_unavailable: Automatically marks animal as unavailable when ORDER_ITEMS is inserted
+    2. trg_update_seller_revenue: Automatically updates seller's total_revenue when ORDERS is inserted
+    3. trg_create_delivery_record: Automatically creates DELIVERY record when ORDERS is inserted
     
     Args:
         buyer_id: ID of the buyer
@@ -34,14 +33,24 @@ def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, deliv
         if not animal:
             return {"success": False, "error": "Animal not found or already sold"}
         
-        # 2. Insert into ORDERS
+        # 2. Insert into ORDERS (WITHOUT delivery_address)
+        # TRIGGER FIRES: trg_create_delivery_record creates DELIVERY record automatically
+        # TRIGGER FIRES: trg_update_seller_revenue updates seller revenue (if status is 'confirmed')
         cursor.execute("""
-            INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status, delivery_address)
-            VALUES (?, ?, ?, 'confirmed', ?)
-        """, (buyer_id, seller_id, total_amount, delivery_address))
+            INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status)
+            VALUES (?, ?, ?, 'confirmed')
+        """, (buyer_id, seller_id, total_amount))
         order_id = cursor.lastrowid
 
-        # 3. Insert into ORDER_ITEMS
+        # 3. Update DELIVERY table with actual delivery address
+        # The trigger created a DELIVERY record with placeholder address, now we update it
+        cursor.execute("""
+            UPDATE DELIVERY
+            SET delivery_address = ?
+            WHERE order_id = ?
+        """, (delivery_address, order_id))
+
+        # 4. Insert into ORDER_ITEMS
         # TRIGGER FIRES HERE: trg_mark_animal_unavailable sets is_available = 0
         animal_price = animal['price']
         cursor.execute("""
@@ -49,16 +58,13 @@ def create_order_transaction(buyer_id, seller_id, animal_id, total_amount, deliv
             VALUES (?, ?, ?)
         """, (order_id, animal_id, animal_price))
 
-        # 4. Insert into PAYMENT
+        # 5. Insert into PAYMENT
         cursor.execute("""
             INSERT INTO PAYMENT (order_id, payment_method, payment_status, amount)
             VALUES (?, ?, 'completed', ?)
         """, (order_id, payment_method, total_amount))
         
-        # NOTE: No need to manually update ANIMAL.is_available or SELLER.total_revenue
-        # Triggers handle this automatically!
-
-        # 5. Commit the transaction
+        # 6. Commit the transaction
         conn.commit()
         return {"success": True, "order_id": order_id}
 

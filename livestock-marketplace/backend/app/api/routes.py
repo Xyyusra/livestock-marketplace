@@ -181,10 +181,9 @@ def create_listing_endpoint():
     """
     seller_id = request.form.get('seller_id')
     category = request.form.get('category')
-    animal_type = request.form.get('animal_type')
     price = request.form.get('price')
     
-    if not all([seller_id, category, animal_type, price]):
+    if not all([seller_id, category, price]):
         return jsonify({"detail": "Missing required fields"}), 400
 
     image_url = ""
@@ -203,8 +202,8 @@ def create_listing_endpoint():
     animal_id = create_animal(
         seller_id=int(seller_id),
         category=category,
-        animal_type=animal_type,
         breed=request.form.get('breed', 'N/A'),
+        gender=request.form.get('gender', 'N/A'),
         age_months=int(request.form.get('age_months', 0)),
         weight_kg=float(request.form.get('weight_kg', 0)),
         price=float(price),
@@ -258,8 +257,8 @@ def get_animal_details(animal_id):
                 animal_id,
                 seller_id,
                 category,
-                animal_type,
                 breed,
+                gender,
                 age_months,
                 weight_kg,
                 price,
@@ -329,7 +328,6 @@ def browse_marketplace():
             SELECT 
                 animal_id, 
                 category, 
-                animal_type, 
                 breed, 
                 age_months, 
                 weight_kg, 
@@ -574,7 +572,7 @@ def debug_everything():
     conn = get_db_connection()
     try:
         sellers = conn.execute("SELECT seller_id, full_name, email FROM SELLER").fetchall()
-        animals = conn.execute("SELECT animal_id, seller_id, animal_type, is_available FROM ANIMAL").fetchall()
+        animals = conn.execute("SELECT animal_id, seller_id, category, is_available FROM ANIMAL").fetchall()
         return jsonify({
             "ALL_SELLERS": [dict(row) for row in sellers],
             "ALL_ANIMALS": [dict(row) for row in animals],

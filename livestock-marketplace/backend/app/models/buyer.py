@@ -8,22 +8,20 @@ from typing import Optional, Dict, List
 def get_buyer_orders(buyer_id: int) -> List[Dict]:
     """
     Fetches all orders, explicitly joining ORDER_ITEMS and ANIMAL tables 
-    to include necessary data (seller_id, animal_type, breed) for the ReviewPage.
+    to include necessary data (seller_id, category, breed) for the ReviewPage.
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # Use a CTE (Common Table Expression) to aggregate item names first,
-        # then join to get order details and the first item's details.
-        # Note: This query assumes one primary item is sufficient for review page display.
+        # Fixed query - removed typo 'acategory' -> 'category'
         cursor.execute("""
             WITH OrderItemDetails AS (
                 SELECT
                     oi.order_id,
-                    GROUP_CONCAT(a.animal_type || ' (' || a.breed || ')', ', ') AS items_list,
+                    GROUP_CONCAT(a.category || ' (' || a.breed || ')', ', ') AS items_list,
                     -- Get the details of the FIRST animal for review link display:
-                    MIN(a.animal_type) AS animal_type,
+                    MIN(a.category) AS category,
                     MIN(a.breed) AS breed,
                     MIN(a.animal_id) AS animal_id
                 FROM ORDER_ITEMS oi
@@ -31,25 +29,44 @@ def get_buyer_orders(buyer_id: int) -> List[Dict]:
                 GROUP BY oi.order_id
             )
             SELECT 
-                o.order_id, o.buyer_id, o.seller_id, o.total_amount, o.order_status, 
-                o.order_date, o.delivery_address, 
+                o.order_id, 
+                o.buyer_id, 
+                o.seller_id, 
+                o.total_amount, 
+                o.order_status, 
+                o.order_date,
                 s.full_name AS seller_name, 
-                p.payment_method, p.payment_status,
+                p.payment_method, 
+                p.payment_status,
+                d.delivery_status,
+                d.delivery_address,
+                d.tracking_info,
                 oid.items_list AS items,
-                oid.animal_type, -- For ReviewPage display
-                oid.breed,       -- For ReviewPage display
-                oid.animal_id    -- For ReviewPage logic
+                oid.category,  -- Fixed: was 'acategory'
+                oid.breed,
+                oid.animal_id
             FROM ORDERS o
             JOIN SELLER s ON o.seller_id = s.seller_id
             LEFT JOIN PAYMENT p ON o.order_id = p.order_id
+            LEFT JOIN DELIVERY d ON o.order_id = d.order_id
             JOIN OrderItemDetails oid ON o.order_id = oid.order_id
             WHERE o.buyer_id = ?
             ORDER BY o.order_date DESC
-            LIMIT 20
         """, (buyer_id,))
         
         orders = cursor.fetchall()
-        return [dict(row) for row in orders]
+        result = [dict(row) for row in orders]
+        
+        # Debug print
+        print(f"Found {len(result)} orders for buyer_id={buyer_id}")
+        if result:
+            print(f"   Sample order: {result[0]}")
+        
+        return result
+        
+    except Exception as e:
+        print(f"Error fetching buyer orders: {e}")
+        return []
     finally:
         conn.close()
         
@@ -113,8 +130,8 @@ def get_recommendations(buyer_id: int, limit: int = 6) -> List[Dict]:
                 animal_id,
                 seller_id,
                 category,
-                animal_type,
                 breed,
+                gender,
                 age_months,
                 weight_kg,
                 price,
@@ -151,8 +168,8 @@ def get_buyer_cart(buyer_id: int) -> List[Dict]:
             SELECT 
                 c.cart_id,
                 c.animal_id,
-                a.animal_type,
                 a.breed,
+                a.gender,
                 a.price,
                 a.image_url,
                 a.age_months,
@@ -266,6 +283,8 @@ def clear_cart(buyer_id: int) -> bool:
     finally:
         conn.close()
 
+# backend/app/models/buyer.py - Updated checkout_cart function
+
 def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> Dict:
     """
     Processes checkout for all items in cart.
@@ -300,13 +319,21 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
         seller_id = cart_items[0]["seller_id"]
         total_amount = sum(item["price"] for item in cart_items)
         
-        # Create order
+        # Create order WITHOUT delivery_address
         # TRIGGER FIRES: trg_create_delivery_record automatically creates DELIVERY record
         cursor.execute("""
-            INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status, delivery_address)
-            VALUES (?, ?, ?, 'confirmed', ?)
-        """, (buyer_id, seller_id, total_amount, delivery_address))
+            INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status)
+            VALUES (?, ?, ?, 'confirmed')
+        """, (buyer_id, seller_id, total_amount))
         order_id = cursor.lastrowid
+        
+        # Update DELIVERY table with actual address
+        # The trigger created it with placeholder, we update it here
+        cursor.execute("""
+            UPDATE DELIVERY
+            SET delivery_address = ?
+            WHERE order_id = ?
+        """, (delivery_address, order_id))
         
         # Add order items (triggers fire here automatically)
         for item in cart_items:

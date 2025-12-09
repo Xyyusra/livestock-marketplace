@@ -1,3 +1,4 @@
+// frontend/src/pages/Listing.jsx
 import React, { useEffect, useState } from 'react';
 import ListingCard from '../components/ListingCard';
 import { fetchListings } from '../services/api';
@@ -30,7 +31,7 @@ const Listing = () => {
             <h1>Livestock Listings</h1>
             <div className="listing-container">
                 {listings.map(listing => (
-                    <ListingCard key={listing.id} listing={listing} />
+                    <ListingCard key={listing.animal_id || listing.id} listing={listing} />
                 ))}
             </div>
         </div>

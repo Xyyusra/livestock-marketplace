@@ -11,7 +11,7 @@ def get_seller_orders(seller_id: int) -> List[Dict]:
         cursor.execute("""
             SELECT 
                 o.order_id, o.order_date, o.total_amount, o.order_status, 
-                a.animal_type, a.breed, a.price as item_price,
+                a.breed, a.gender, a.price as item_price,
                 b.full_name as buyer_name, b.phone_number as buyer_phone, b.address as buyer_address,
                 d.delivery_status, d.tracking_info, d.delivery_date
             FROM ORDERS o
@@ -121,7 +121,7 @@ def get_seller_reviews(seller_id: int) -> List[Dict]:
                 r.comment, 
                 r.review_date,
                 b.full_name as buyer_name,
-                GROUP_CONCAT(a.animal_type || ' (' || a.breed || ')', ', ') as items_bought
+                GROUP_CONCAT(a.category || ' (' || a.breed || ')', ', ') as items_bought
             FROM REVIEW r
             JOIN BUYER b ON r.buyer_id = b.buyer_id
             JOIN ORDERS o ON r.order_id = o.order_id
@@ -264,8 +264,8 @@ def get_seller_active_listings(seller_id: int) -> List[Dict]:
         cursor.execute("""
             SELECT 
                 animal_id,
-                animal_type,
                 breed,
+                gender,
                 age_months,
                 weight_kg,
                 price,
