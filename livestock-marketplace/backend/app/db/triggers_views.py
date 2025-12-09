@@ -7,7 +7,6 @@ def create_triggers_and_views():
     
     db_path = os.path.join(os.path.dirname(__file__), '..', '..', 'livestock_marketplace.db')
     
-    # Check if database exists
     if not os.path.exists(db_path):
         print(f"Database not found at: {db_path}")
         print("Please run your schema creation script first!")
@@ -17,23 +16,21 @@ def create_triggers_and_views():
     cursor = conn.cursor()
     
     try:
-        # Check if tables exist
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='ORDER_ITEMS'")
         if not cursor.fetchone():
             print("Tables don't exist yet. Please run your schema creation script first!")
-            print("Run: python app/db/init_db.py (or whatever your schema file is)")
             return False
         
         print("✓ Database and tables found")
         
-        # ============================================================
-        # Drop existing trigger from schema (we'll recreate it properly)
-        # ============================================================
+        # Drop old triggers
         cursor.execute("DROP TRIGGER IF EXISTS update_animal_status_after_order")
-        print("✓ Dropped old trigger 'update_animal_status_after_order'")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_create_delivery_record")
+        cursor.execute("DROP TRIGGER IF EXISTS trg_update_delivery_status")
+        print("✓ Dropped old triggers")
         
         # ============================================================
-        # TRIGGER 1: Automatically mark animal as unavailable when ordered
+        # TRIGGER 1: Mark animal unavailable when ordered
         # ============================================================
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_mark_animal_unavailable
@@ -47,15 +44,14 @@ def create_triggers_and_views():
         print("✓ Trigger 'trg_mark_animal_unavailable' created")
         
         # ============================================================
-        # TRIGGER 2: Update seller's total revenue when order is placed
+        # TRIGGER 2: Update seller revenue
         # ============================================================
-        # First, check if total_revenue column exists, if not add it
         cursor.execute("PRAGMA table_info(SELLER)")
         columns = [col[1] for col in cursor.fetchall()]
         
         if 'total_revenue' not in columns:
             cursor.execute("ALTER TABLE SELLER ADD COLUMN total_revenue REAL DEFAULT 0")
-            print("Added 'total_revenue' column to SELLER table")
+            print("✓ Added 'total_revenue' column to SELLER table")
         
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_update_seller_revenue
@@ -67,10 +63,10 @@ def create_triggers_and_views():
             WHERE seller_id = NEW.seller_id;
         END;
         """)
-        print("Trigger 'trg_update_seller_revenue' created")
+        print("✓ Trigger 'trg_update_seller_revenue' created")
         
         # ============================================================
-        # TRIGGER 3: Relist animal when order is cancelled
+        # TRIGGER 3: Relist animal when order cancelled
         # ============================================================
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_relist_animal_on_cancel
@@ -84,10 +80,10 @@ def create_triggers_and_views():
             );
         END;
         """)
-        print("Trigger 'trg_relist_animal_on_cancel' created")
+        print("✓ Trigger 'trg_relist_animal_on_cancel' created")
         
         # ============================================================
-        # TRIGGER 4: Prevent duplicate reviews for same order
+        # TRIGGER 4: Prevent duplicate reviews
         # ============================================================
         cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_prevent_duplicate_review
@@ -102,10 +98,53 @@ def create_triggers_and_views():
             END;
         END;
         """)
-        print("Trigger 'trg_prevent_duplicate_review' created")
+        print("✓ Trigger 'trg_prevent_duplicate_review' created")
         
         # ============================================================
-        # VIEW 1: Available Animals (for marketplace listing)
+        # TRIGGER 5: Create delivery record when order placed
+        # ============================================================
+        cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_create_delivery_record
+        AFTER INSERT ON ORDERS
+        BEGIN
+            INSERT INTO DELIVERY (order_id, delivery_status, delivery_address)
+            VALUES (NEW.order_id, 'pending', NEW.delivery_address);
+        END;
+        """)
+        print("✓ Trigger 'trg_create_delivery_record' created")
+        
+        # ============================================================
+        # TRIGGER 6: NEW - Sync delivery status with order status
+        # ============================================================
+        cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_sync_delivery_status
+        AFTER UPDATE OF order_status ON ORDERS
+        BEGIN
+            UPDATE DELIVERY
+            SET delivery_status = CASE
+                WHEN NEW.order_status = 'confirmed' THEN 'pending'
+                WHEN NEW.order_status = 'processing' THEN 'pending'
+                WHEN NEW.order_status = 'shipped' THEN 'in_transit'
+                WHEN NEW.order_status = 'delivered' THEN 'delivered'
+                WHEN NEW.order_status = 'cancelled' THEN 'failed'
+                ELSE delivery_status
+            END,
+            delivery_date = CASE
+                WHEN NEW.order_status = 'delivered' THEN datetime('now', 'localtime')
+                ELSE delivery_date
+            END,
+            tracking_info = CASE
+                WHEN NEW.order_status = 'shipped' AND tracking_info IS NULL 
+                THEN 'TRK-MAN-' || substr('0000' || NEW.order_id, -4)
+                ELSE tracking_info
+            END
+            WHERE order_id = NEW.order_id;
+        END;
+        """)
+        print("✓ Trigger 'trg_sync_delivery_status' created")
+        
+        # ============================================================
+        # VIEWS
         # ============================================================
         cursor.execute("DROP VIEW IF EXISTS vw_available_animals")
         cursor.execute("""
@@ -133,11 +172,8 @@ def create_triggers_and_views():
         WHERE a.is_available = 1
         GROUP BY a.animal_id;
         """)
-        print("View 'vw_available_animals' created")
+        print("✓ View 'vw_available_animals' created")
         
-        # ============================================================
-        # VIEW 2: Buyer Order Summary (for order history)
-        # ============================================================
         cursor.execute("DROP VIEW IF EXISTS vw_buyer_order_summary")
         cursor.execute("""
         CREATE VIEW vw_buyer_order_summary AS
@@ -153,19 +189,19 @@ def create_triggers_and_views():
             s.full_name AS seller_name,
             s.phone_number AS seller_phone,
             p.payment_method,
-            p.payment_status
+            p.payment_status,
+            d.delivery_status,
+            d.tracking_info
         FROM ORDERS o
         JOIN ORDER_ITEMS oi ON o.order_id = oi.order_id
         JOIN ANIMAL a ON a.animal_id = oi.animal_id
         JOIN SELLER s ON s.seller_id = o.seller_id
         LEFT JOIN PAYMENT p ON p.order_id = o.order_id
+        LEFT JOIN DELIVERY d ON d.order_id = o.order_id
         GROUP BY o.order_id;
         """)
-        print("View 'vw_buyer_order_summary' created")
+        print("✓ View 'vw_buyer_order_summary' created")
         
-        # ============================================================
-        # VIEW 3: Seller Dashboard Stats
-        # ============================================================
         cursor.execute("DROP VIEW IF EXISTS vw_seller_stats")
         cursor.execute("""
         CREATE VIEW vw_seller_stats AS
@@ -184,14 +220,47 @@ def create_triggers_and_views():
         LEFT JOIN REVIEW r ON s.seller_id = r.seller_id
         GROUP BY s.seller_id;
         """)
-        print("View 'vw_seller_stats' created")
+        print("✓ View 'vw_seller_stats' created")
+        
+        # ============================================================
+        # NEW VIEW 4: Order Delivery Details
+        # ============================================================
+        cursor.execute("DROP VIEW IF EXISTS vw_order_delivery_details")
+        cursor.execute("""
+        CREATE VIEW vw_order_delivery_details AS
+        SELECT 
+            o.order_id,
+            o.buyer_id,
+            o.seller_id,
+            o.order_status,
+            o.order_date,
+            o.total_amount,
+            d.delivery_id,
+            d.delivery_status,
+            d.delivery_date,
+            d.delivery_address,
+            d.tracking_info,
+            b.full_name as buyer_name,
+            b.phone_number as buyer_phone,
+            s.full_name as seller_name,
+            s.phone_number as seller_phone
+        FROM ORDERS o
+        JOIN DELIVERY d ON o.order_id = d.order_id
+        JOIN BUYER b ON o.buyer_id = b.buyer_id
+        JOIN SELLER s ON o.seller_id = s.seller_id;
+        """)
+        print("✓ View 'vw_order_delivery_details' created")
         
         conn.commit()
-        print("\nAll triggers and views created successfully!")
+        print("\n All triggers and views created successfully!")
+        print("\n Summary:")
+        print("   - 6 Triggers created")
+        print("   - 4 Views created")
+        print("   - Delivery status now syncs automatically with order status")
         return True
         
     except sqlite3.Error as e:
-        print(f"Error creating triggers/views: {e}")
+        print(f" Error creating triggers/views: {e}")
         conn.rollback()
         return False
     finally:

@@ -517,6 +517,17 @@ def checkout_single_item_route():
     except Exception as e:
         return jsonify({"detail": f"Checkout failed: {str(e)}"}), 500
 
+
+@router.route("/orders/<int:order_id>/delivery", methods=["GET"])
+def get_order_delivery_info(order_id):
+    """Get delivery information for an order."""
+    from ..models.delivery import get_order_delivery
+    
+    delivery = get_order_delivery(order_id)
+    if delivery:
+        return jsonify(delivery), 200
+    return jsonify({"detail": "Delivery info not found"}), 404
+
 # ==========================================
 # 5. REVIEWS
 # ==========================================
@@ -600,3 +611,4 @@ def debug_views():
         }), 500
     finally:
         conn.close()
+

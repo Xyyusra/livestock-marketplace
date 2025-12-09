@@ -249,9 +249,11 @@ def clear_cart(buyer_id: int) -> bool:
 def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> Dict:
     """
     Processes checkout for all items in cart.
-    Triggers will automatically:
-    - Mark animals as unavailable (trg_mark_animal_unavailable)
-    - Update seller revenue (trg_update_seller_revenue)
+    
+    Triggers automatically handle:
+    - Setting animals as unavailable (trg_mark_animal_unavailable)
+    - Updating seller revenue (trg_update_seller_revenue)
+    - Creating delivery record (trg_create_delivery_record)
     """
     conn = get_db_connection()
     try:
@@ -270,7 +272,7 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
         if not cart_items:
             return {"success": False, "error": "Cart is empty or items unavailable"}
         
-        # Verify all items are from same seller
+        # Verify all items from same seller
         seller_ids = set(item["seller_id"] for item in cart_items)
         if len(seller_ids) > 1:
             return {"success": False, "error": "Cart contains items from multiple sellers"}
@@ -278,14 +280,15 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
         seller_id = cart_items[0]["seller_id"]
         total_amount = sum(item["price"] for item in cart_items)
         
-        # Create order - trigger will update seller revenue automatically
+        # Create order
+        # TRIGGER FIRES: trg_create_delivery_record automatically creates DELIVERY record
         cursor.execute("""
             INSERT INTO ORDERS (buyer_id, seller_id, total_amount, order_status, delivery_address)
             VALUES (?, ?, ?, 'confirmed', ?)
         """, (buyer_id, seller_id, total_amount, delivery_address))
         order_id = cursor.lastrowid
         
-        # Add order items - trigger will mark animals unavailable automatically
+        # Add order items (triggers fire here automatically)
         for item in cart_items:
             cursor.execute("""
                 INSERT INTO ORDER_ITEMS (order_id, animal_id, price_at_purchase)
@@ -310,7 +313,7 @@ def checkout_cart(buyer_id: int, delivery_address: str, payment_method: str) -> 
         return {"success": False, "error": str(e)}
     finally:
         conn.close()
-
+        
 def submit_review(buyer_id: int, seller_id: int, order_id: int, rating: int, comment: str) -> bool:
     """
     Inserts a new review. The trg_prevent_duplicate_review trigger 

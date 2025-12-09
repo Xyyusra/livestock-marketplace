@@ -4,7 +4,7 @@ from ..db.sqlite_utils import get_db_connection
 from typing import Optional, Dict, List
 
 def get_seller_orders(seller_id: int) -> List[Dict]:
-    """Fetches all orders received by this seller, including animal and buyer details."""
+    """Fetches all orders with delivery info."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -12,11 +12,13 @@ def get_seller_orders(seller_id: int) -> List[Dict]:
             SELECT 
                 o.order_id, o.order_date, o.total_amount, o.order_status, 
                 a.animal_type, a.breed, a.price as item_price,
-                b.full_name as buyer_name, b.phone_number as buyer_phone, b.address as buyer_address
+                b.full_name as buyer_name, b.phone_number as buyer_phone, b.address as buyer_address,
+                d.delivery_status, d.tracking_info, d.delivery_date
             FROM ORDERS o
             JOIN ORDER_ITEMS oi ON o.order_id = oi.order_id
             JOIN ANIMAL a ON oi.animal_id = a.animal_id
             JOIN BUYER b ON o.buyer_id = b.buyer_id
+            LEFT JOIN DELIVERY d ON o.order_id = d.order_id
             WHERE o.seller_id = ?
             ORDER BY o.order_date DESC
         """, (seller_id,))
@@ -27,14 +29,20 @@ def get_seller_orders(seller_id: int) -> List[Dict]:
 
 def update_order_status(order_id: int, new_status: str) -> bool:
     """
-    Updates the order_status in the ORDERS table.
-    The trg_relist_animal_on_cancel trigger will automatically relist animals if cancelled.
+    Updates order status. The trg_sync_delivery_status trigger 
+    automatically updates the corresponding delivery record.
+    
+    Status mapping:
+    - confirmed/processing -> delivery: pending
+    - shipped -> delivery: in_transit (auto-generates tracking)
+    - delivered -> delivery: delivered (sets delivery_date)
+    - cancelled -> delivery: failed
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # Update the Order Status - trigger handles relisting automatically
+        # Update order status - trigger handles delivery sync automatically
         cursor.execute("""
             UPDATE ORDERS
             SET order_status = ?
@@ -44,27 +52,31 @@ def update_order_status(order_id: int, new_status: str) -> bool:
         conn.commit()
         
         if cursor.rowcount > 0:
+            print(f"✅ Order {order_id} status updated to {new_status}")
             if new_status == 'cancelled':
-                print(f"Order {order_id} cancelled - trigger will relist animals automatically")
+                print("   → Trigger relists animals automatically")
+                print("   → Delivery marked as 'failed'")
+            elif new_status == 'shipped':
+                print("   → Delivery marked as 'in_transit'")
+                print("   → Tracking number auto-generated")
+            elif new_status == 'delivered':
+                print("   → Delivery marked as 'delivered'")
+                print("   → Delivery date recorded")
             return True
         return False
     except Exception as e:
-        print(f"Error updating order status: {e}")
+        print(f"❌ Error updating order status: {e}")
         conn.rollback()
         return False
     finally:
         conn.close()
 
 def get_seller_rating_metrics(seller_id: int) -> Dict:
-    """
-    Calculates the average rating and total review count for a seller.
-    Can use vw_seller_stats view for consistency.
-    """
+    """Gets seller rating metrics from view."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # Try using the view first
         cursor.execute("""
             SELECT 
                 average_rating, 
@@ -81,7 +93,6 @@ def get_seller_rating_metrics(seller_id: int) -> Dict:
                 "review_count": metrics["review_count"] or 0
             }
         else:
-            # Fallback to direct calculation if view doesn't have data yet
             cursor.execute("""
                 SELECT 
                     CAST(AVG(rating) AS REAL) AS average_rating, 
@@ -99,7 +110,7 @@ def get_seller_rating_metrics(seller_id: int) -> Dict:
         conn.close()
 
 def get_seller_reviews(seller_id: int) -> List[Dict]:
-    """Fetches all detailed reviews for a seller with items bought."""
+    """Fetches all detailed reviews for a seller."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -127,15 +138,11 @@ def get_seller_reviews(seller_id: int) -> List[Dict]:
         conn.close()
 
 def get_seller_stats(seller_id: int) -> Dict:
-    """
-    Fetches comprehensive seller statistics using the vw_seller_stats view.
-    Falls back to manual calculation if view is not available.
-    """
+    """Fetches seller statistics using vw_seller_stats view."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # Try using the view first
         cursor.execute("""
             SELECT 
                 seller_id,
@@ -155,7 +162,7 @@ def get_seller_stats(seller_id: int) -> Dict:
         if stats:
             return dict(stats)
         else:
-            # Fallback: Calculate manually if view doesn't exist or has no data
+            # Fallback calculation
             cursor.execute("""
                 SELECT 
                     COUNT(DISTINCT o.order_id) as total_orders,
@@ -196,10 +203,7 @@ def get_seller_stats(seller_id: int) -> Dict:
         conn.close()
 
 def get_seller_revenue_history(seller_id: int, months: int = 6) -> List[Dict]:
-    """
-    Gets monthly revenue history for charts/analytics.
-    Returns data for the last N months.
-    """
+    """Gets monthly revenue history for charts."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -218,5 +222,34 @@ def get_seller_revenue_history(seller_id: int, months: int = 6) -> List[Dict]:
         
         history = cursor.fetchall()
         return [dict(row) for row in history]
+    finally:
+        conn.close()
+
+def get_seller_delivery_overview(seller_id: int) -> Dict:
+    """
+    NEW: Get delivery statistics for seller dashboard.
+    Shows how many deliveries are in each status.
+    """
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COUNT(CASE WHEN d.delivery_status = 'pending' THEN 1 END) as pending_deliveries,
+                COUNT(CASE WHEN d.delivery_status = 'in_transit' THEN 1 END) as in_transit,
+                COUNT(CASE WHEN d.delivery_status = 'delivered' THEN 1 END) as delivered,
+                COUNT(CASE WHEN d.delivery_status = 'failed' THEN 1 END) as failed
+            FROM DELIVERY d
+            JOIN ORDERS o ON d.order_id = o.order_id
+            WHERE o.seller_id = ?
+        """, (seller_id,))
+        
+        stats = cursor.fetchone()
+        return dict(stats) if stats else {
+            "pending_deliveries": 0,
+            "in_transit": 0,
+            "delivered": 0,
+            "failed": 0
+        }
     finally:
         conn.close()
